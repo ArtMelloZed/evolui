@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para o celular baixar a nova.
-const VERSAO = 'evolui-v14';
+const VERSAO = 'evolui-v15';
 const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'treino.js', 'avaliacao.js', 'alimentacao.js', 'resumo.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

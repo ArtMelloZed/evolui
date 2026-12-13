@@ -223,3 +223,12 @@ textarea { font: inherit; color: var(--texto); background: var(--card2); border:
   .tab td { border-color: #ddd; }
   .grafico svg { max-height: 220px; }
 }
+
+/* figuras de onde medir as dobras */
+.figdobra { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; margin: 8px 0 4px; }
+.figdobra svg { width: 100%; height: auto; display: block; background: rgba(255,255,255,.03); border: 1px solid var(--borda); border-radius: 10px; }
+.figdobra .figzoom { max-height: 260px; }
+.figdobra .figleg { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.ondemedir { font-size: 11px; font-weight: 500; color: var(--azul); margin-left: 4px; }
+.guiadobra { border-top: 1px solid var(--borda); padding: 8px 0; }
+.guiadobra summary { font-weight: 500; }

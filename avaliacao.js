@@ -18,6 +18,65 @@ const DOBRAS = {
   coxa:          { nome: 'Coxa', como: 'Vertical, na frente da coxa, no meio entre a virilha e o joelho. Peso do corpo na outra perna.' },
   panturrilha:   { nome: 'Panturrilha medial', como: 'Vertical, na parte de dentro da panturrilha, onde ela é mais grossa. Pé num banco, joelho a 90°.' },
 };
+// ---------- figuras: onde medir cada dobra ----------
+// boneco desenhado em SVG (viewBox 200×460). Lado direito do corpo:
+// de frente fica à ESQUERDA da tela, de costas fica à DIREITA.
+const MEIO_CORPO = 'M100,62 L90,62 L90,76 C80,80 66,80 58,86 C50,90 47,100 46,112 L40,170 L33,238 C30,250 32,264 38,266 C44,266 46,254 45,240 L52,172 L60,122 L64,116 L66,120 C68,150 74,170 76,190 C74,205 68,220 68,236 C66,270 70,310 74,340 C72,360 70,380 76,410 L80,440 L70,452 L92,452 L92,440 L92,410 C94,380 90,360 92,340 C94,310 98,280 100,262 Z';
+const MARCOS = {
+  // de frente (lado direito do corpo = esquerda da tela)
+  axila:   ['f', 63, 115, 'axila', 'e'],
+  mamilo:  ['f', 79, 128, 'mamilo', 'd'],
+  esterno: ['f', 100, 150, 'ponta do esterno', 'd'],
+  umbigo:  ['f', 100, 188, 'umbigo', 'd'],
+  crista:  ['f', 68, 222, 'osso do quadril', 'e'],
+  eias:    ['f', 78, 230, '“ossinho” do quadril', 'd'],
+  ombroF:  ['f', 52, 90, 'ombro', 'e'],
+  cotoF:   ['f', 46, 171, 'cotovelo', 'e'],
+  virilha: ['f', 86, 252, 'virilha', 'd'],
+  joelho:  ['f', 84, 338, 'joelho', 'd'],
+  // de costas (lado direito do corpo = direita da tela)
+  acromio: ['c', 148, 89, 'ombro', 'd'],
+  olecrano:['c', 155, 172, 'cotovelo', 'd'],
+  escapula:['c', 116, 140, 'ponta da escápula', 'e'],
+};
+// v: vista (f = frente, c = costas) · p: ponto · a: ângulo da dobra (0 = vertical) · m: marcos · z: área do zoom
+const FIG = {
+  peitoral:      { v: 'f', p: [71, 122], pF: [68, 119], a: 50, m: ['axila', 'mamilo'], z: [30, 85, 90, 90] },
+  axilar:        { v: 'f', p: [70, 150], a: 0, m: ['axila', 'esterno'], z: [35, 105, 120, 90] },
+  triceps:       { v: 'c', p: [150, 131], a: 0, m: ['acromio', 'olecrano'], z: [105, 75, 90, 110] },
+  biceps:        { v: 'f', p: [50, 131], a: 0, m: ['ombroF', 'cotoF'], z: [10, 75, 90, 110] },
+  subescapular:  { v: 'c', p: [119, 150], a: 45, m: ['escapula'], z: [80, 85, 90, 90] },
+  suprailiaca:   { v: 'f', p: [69, 210], a: 40, m: ['crista'], z: [5, 165, 110, 90] },
+  supraespinhal: { v: 'f', p: [78, 202], a: 45, m: ['eias'], z: [35, 155, 130, 100] },
+  abdominal:     { v: 'f', p: [92, 188], a: 0, m: ['umbigo'], z: [55, 145, 90, 90] },
+  coxa:          { v: 'f', p: [84, 295], a: 0, m: ['virilha', 'joelho'], z: [40, 235, 90, 120] },
+  panturrilha:   { v: 'f', p: [90, 372], a: 0, m: ['joelho'], z: [45, 320, 90, 100] },
+};
+const DIRECAO = a => a === 0 ? 'vertical ↕' : 'inclinada ⤡';
+
+function desenhoCorpo(k, sexo) {
+  const f = FIG[k], [px, py] = sexo === 'F' && f.pF ? f.pF : f.p;
+  const lado = f.v === 'f' ? 'esquerda' : 'direita';
+  const rad = f.a * Math.PI / 180, L = 9, dx = Math.sin(rad) * L, dy = Math.cos(rad) * L;
+  const escapula = f.v === 'c' ? `<path d="M107,94 L136,96 L116,140 Z" fill="none" stroke="#7b8497" stroke-width="1" stroke-dasharray="3 2"/>
+    <line x1="100" y1="80" x2="100" y2="240" stroke="#7b8497" stroke-width=".8" stroke-dasharray="2 3"/>` : '';
+  const marcos = f.m.map(m => { const [, x, y, nome, ld] = MARCOS[m];
+    return `<circle cx="${x}" cy="${y}" r="2.2" fill="#cfd6e4"/><text x="${ld === 'd' ? x + 4 : x - 4}" y="${y + 3}" font-size="7.5" fill="#cfd6e4" text-anchor="${ld === 'd' ? 'start' : 'end'}" stroke="#14171d" stroke-width="2.2" paint-order="stroke">${nome}</text>`; }).join('');
+  const corpo = `<circle cx="100" cy="36" r="24" fill="#3d4556"/><path d="${MEIO_CORPO}" fill="#3d4556" stroke="#3d4556" stroke-width="1.2"/><path d="${MEIO_CORPO}" fill="#3d4556" stroke="#3d4556" stroke-width="1.2" transform="translate(200,0) scale(-1,1)"/>
+    <text x="${f.v === 'f' ? 30 : 170}" y="20" font-size="9" fill="#9aa3b2" text-anchor="middle">D</text>`;
+  const ponto = `${escapula}${marcos}
+    <line x1="${px - dx}" y1="${py - dy}" x2="${px + dx}" y2="${py + dy}" stroke="#ffa53d" stroke-width="3.4" stroke-linecap="round"/>
+    <circle cx="${px}" cy="${py}" r="3" fill="#ff5c5c"><animate attributeName="r" values="3;5.5;3" dur="1.4s" repeatCount="indefinite"/></circle>`;
+  const [zx, zy, zw, zh] = f.z;
+  return `<div class="figdobra">
+    <svg viewBox="0 0 200 460" class="figmini" aria-hidden="true">${corpo}
+      <circle cx="${px}" cy="${py}" r="7" fill="#ff5c5c"/>
+      <rect x="${zx}" y="${zy}" width="${zw}" height="${zh}" fill="none" stroke="#ffa53d" stroke-width="2" rx="4"/></svg>
+    <svg viewBox="${zx} ${zy} ${zw} ${zh}" class="figzoom" role="img" aria-label="Onde medir: ${DOBRAS[k].nome}">${corpo}${ponto}</svg>
+    <p class="suave figleg">${f.v === 'f' ? '👤 De frente' : '🔙 De costas'} · lado direito do corpo (fica à ${lado} no desenho) · dobra <b style="color:var(--laranja)">${DIRECAO(f.a)}</b> (risco laranja = sentido da pinça)</p>
+  </div>`;
+}
+
 const CIRC = {
   pescoco: 'Pescoço', torax: 'Tórax', cintura: 'Cintura (parte mais fina)', abdomen: 'Abdômen (no umbigo)',
   quadril: 'Quadril (maior volume do glúteo)', bracoR: 'Braço relaxado', bracoC: 'Braço contraído',
@@ -155,7 +214,7 @@ function telaFormAval() {
     <p class="suave">Meça do lado direito, 2 ou 3 vezes cada ponto, alternando os pontos. Com 3 medidas o app usa a do meio.</p>
     ${Object.entries(DOBRAS).map(([k, d]) => `
       <div class="dobra ${alvo.has(k) ? 'alvo' : ''}">
-        <details><summary>${alvo.has(k) ? '🎯 ' : ''}${d.nome}</summary><p class="suave">${d.como}</p></details>
+        <details><summary>${alvo.has(k) ? '🎯 ' : ''}${d.nome} <span class="ondemedir">📍 onde medir</span></summary>${desenhoCorpo(k, r.sexo)}<p class="suave">${d.como}</p></details>
         <div class="tres">${[0, 1, 2].map(i => `<input data-av="dobra:${k}:${i}" type="number" inputmode="decimal" step="0.5" value="${r.dobras[k]?.[i] ?? ''}" placeholder="${i + 1}ª">`).join('')}</div>
       </div>`).join('')}
   </section>
@@ -196,7 +255,7 @@ function telaAvaliacao() {
       <li>Antes do treino, com a pele seca e sem creme. Mesmo horário em todas as avaliações.</li>
       <li>Compare sempre <b>pelo mesmo protocolo</b>: protocolos diferentes dão números diferentes.</li>
     </ul>
-    ${Object.values(DOBRAS).map(d => `<p><b>${d.nome}:</b> <span class="suave">${d.como}</span></p>`).join('')}
+    ${Object.entries(DOBRAS).map(([k, d]) => `<details class="guiadobra"><summary>📍 ${d.nome}</summary>${desenhoCorpo(k, db.perfil.sexo)}<p class="suave">${d.como}</p></details>`).join('')}
     </details></section>`;
 
   if (!L.length) return `
