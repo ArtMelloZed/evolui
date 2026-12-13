@@ -1,10 +1,10 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para o celular baixar a nova.
-const VERSAO = 'evolui-v13';
-const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'treino.js', 'avaliacao.js', 'alimentacao.js', 'resumo.js', 'manifest.json', 'img/fundo.jpg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSAO = 'evolui-v14';
+const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'treino.js', 'avaliacao.js', 'alimentacao.js', 'resumo.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -17,7 +17,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request)
+    // sempre pergunta ao servidor se há versão nova (ignora o cache do navegador)
+    (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request, { cache: 'no-cache' }))
       .then(r => { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request))
   );

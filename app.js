@@ -180,6 +180,7 @@ function telaHoje() {
   const pesoHoje = db.pesos.find(p => p.data === hoje());
 
   return `
+  ${typeof cardInstalar === 'function' ? cardInstalar('hoje') : ''}
   ${alertas().map(([t, m]) => `<div class="alerta ${t}">${m}</div>`).join('')}
 
   <section class="card">
@@ -383,6 +384,7 @@ function telaPerfil() {
   const notif = 'Notification' in window ? Notification.permission : 'indisponível';
   const notifTxt = { default: 'ainda não ativada', granted: 'ativada ✅', denied: 'bloqueada (libere nas configurações do navegador)' }[notif] || notif;
   return `
+  ${typeof cardInstalar === 'function' ? cardInstalar('perfil') : ''}
   <section class="card">
     <h2>Seus dados</h2>
     <div class="grade2">
@@ -575,7 +577,14 @@ setInterval(() => {
 // espera todos os módulos (treino.js etc.) carregarem antes de desenhar
 document.addEventListener('DOMContentLoaded', () => {
   if (TELAS[location.hash.slice(1)]) aba = location.hash.slice(1);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const tinhaVersao = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (tinhaVersao && !recarregou) { recarregou = true; location.reload(); } // versão nova chegou
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  }
   render();
   setTimeout(checarLembretes, 3000);
 });

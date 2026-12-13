@@ -196,6 +196,12 @@ label.alvoC { color: var(--laranja); }
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+/* ---- instalar ---- */
+.card.destaque { border-color: var(--verde); }
+.qr { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; }
+.qr img { border-radius: 10px; background: #fff; }
+.qr p { margin: 4px 0; word-break: break-all; }
+
 /* ---- resumo e relatório ---- */
 .itens { margin: 4px 0 8px; padding-left: 18px; font-size: 14px; }
 .itens li { margin: 3px 0; }
