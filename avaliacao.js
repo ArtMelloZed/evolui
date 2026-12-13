@@ -325,6 +325,7 @@ function telaAvaliacao() {
   </section>
 
   ${comp}
+  ${L.length > 1 ? '<button class="btn azul largo" data-acao="subCorpo" data-s="evo">📈 Ver evolução completa</button>' : ''}
 
   ${grafPct ? `<section class="card grafico"><h2>📉 % de gordura</h2>${grafPct}</section>
   <section class="card grafico"><h2>💪 Massa magra (kg)</h2>${grafMM}<p class="suave">O objetivo com o Mounjaro: % de gordura descendo e massa magra estável.</p></section>` : ''}
@@ -333,18 +334,117 @@ function telaAvaliacao() {
   ${guia}`;
 }
 
-// envolve a tela de peso com as duas partes: Peso | Dobras e medidas
+// ---------- evolução: todas as avaliações lado a lado ----------
+let evoBase = 'ant', evoGraf = 'pct';
+const MAIOR_MELHOR = ['mm', 'c:bracoC', 'c:bracoR', 'c:antebraco', 'c:pantC'];
+
+function metricasEvo(L) {
+  // % de gordura de todas pelo mesmo protocolo (o principal da última), quando der
+  const prot = calcular(L.at(-1)).principal;
+  return L.map(av => {
+    const c = calcular(av), usado = prot && c.res[prot] != null ? prot : c.principal, pct = usado ? c.res[usado] : null;
+    const m = { data: av.data, ts: av.ts, outroProt: usado && usado !== prot, peso: av.peso, pct,
+      mg: pct != null ? av.peso * pct / 100 : null, mm: pct != null ? av.peso * (1 - pct / 100) : null,
+      soma: c.somaDobras || null, imc: c.imc, rce: c.rce };
+    for (const k of Object.keys(DOBRAS)) m['d:' + k] = valorDobra(av.dobras?.[k]);
+    for (const k of Object.keys(CIRC)) m['c:' + k] = av.circ?.[k] || null;
+    return m;
+  });
+}
+const LINHAS_EVO = () => [
+  ['peso', '⚖️ Peso', 'kg', 1], ['pct', '🔥 % de gordura', '%', 1], ['mg', '🧈 Massa gorda', 'kg', 1], ['mm', '💪 Massa magra', 'kg', 1],
+  ['soma', '🤏 Soma das dobras', 'mm', 0], ['imc', 'IMC', '', 1], ['rce', 'Cintura/altura', '', 2],
+  ...Object.entries(DOBRAS).map(([k, d]) => ['d:' + k, d.nome, 'mm', 1]),
+  ...Object.entries(CIRC).map(([k, n]) => ['c:' + k, n.split(' (')[0], 'cm', 1]),
+];
+function difEvo(k, a, b, un, casas) {
+  if (a == null || b == null) return null;
+  const d = b - a, rel = a ? d / a * 100 : 0, parado = Math.abs(d) < 0.5 / 10 ** casas;
+  const bom = MAIOR_MELHOR.includes(k) ? d > 0 : d < 0;
+  const cls = parado ? 'igual' : bom ? 'bom' : 'ruim';
+  const unD = k === 'pct' ? ' pts' : un ? ' ' + un : '';
+  return { cls, txt: `${parado ? '=' : sinal(d, casas) + unD}`, rel: parado ? '' : `${rel > 0 ? '+' : ''}${num(rel, Math.abs(rel) < 10 ? 1 : 0)}%` };
+}
+
+function telaEvolucao() {
+  const L = avalsOrd();
+  if (!L.length) return `<section class="card"><h2>📈 Evolução</h2><p>Ainda não tem nenhuma avaliação. Faça a primeira na aba <b>📏 Avaliação</b>.</p><button class="btn" data-acao="avNova">➕ Fazer avaliação</button></section>`;
+  const M = metricasEvo(L), ult = M.at(-1), base = L.length > 1 ? (evoBase === 'ini' ? M[0] : M.at(-2)) : null;
+  const linhas = LINHAS_EVO().filter(([k]) => M.some(m => m[k] != null));
+  const prot = calcular(L.at(-1)).principal;
+
+  const destaques = ['peso', 'pct', 'mg', 'mm', 'c:cintura', 'c:abdomen', 'soma']
+    .map(k => linhas.find(l => l[0] === k)).filter(l => l && ult[l[0]] != null).slice(0, 6);
+
+  const cartao = ([k, nome, un, casas]) => {
+    const d = base ? difEvo(k, base[k], ult[k], un, casas) : null;
+    return `<div class="evo"><span>${nome}</span><b>${num(ult[k], casas)}${un === '%' ? '%' : un ? ` <small>${un}</small>` : ''}</b>
+      ${d ? `<em class="${d.cls}">${d.txt}${d.rel ? ` <i>(${d.rel})</i>` : ''}</em><small class="suave">antes: ${num(base[k], casas)}${un === '%' ? '%' : ''}</small>` : ''}</div>`;
+  };
+
+  // resumo do que foi gordura e o que foi massa magra
+  let resumo = '';
+  if (base && base.mg != null && ult.mg != null) {
+    const dp = ult.peso - base.peso, dg = ult.mg - base.mg, dm = ult.mm - base.mm;
+    resumo = dp < 0
+      ? `<div class="alerta ${dm >= 0 || -dm / -dp <= 0.3 ? 'ok' : 'aviso'}">Dos <b>${num(-dp)} kg</b> perdidos: <b>${num(Math.max(0, -dg))} kg de gordura</b> e <b>${num(Math.max(0, -dm))} kg de massa magra</b>${dm >= 0 ? ' (e ainda ganhou massa magra! 🔥)' : ''}.</div>`
+      : `<div class="alerta info">Peso ${sinal(dp)} kg: gordura ${sinal(dg)} kg e massa magra ${sinal(dm)} kg.</div>`;
+  }
+
+  // tabela com todas as avaliações (mais recente primeiro)
+  const cols = [...M].reverse();
+  const tabela = `<div class="rolar"><table class="tab evotab">
+    <tr><th></th>${cols.map((m, i) => `<th>${fmtData(m.data)}${i === 0 ? '<br><small>última</small>' : ''}</th>`).join('')}</tr>
+    ${linhas.map(([k, nome, un, casas]) => `<tr><td>${nome}${un ? ` <small class="suave">${un}</small>` : ''}</td>${cols.map((m, i) => {
+      const ant = cols[i + 1], d = ant ? difEvo(k, ant[k], m[k], '', casas) : null;
+      return `<td>${m[k] != null ? `${num(m[k], casas)}${k === 'pct' && m.outroProt ? '*' : ''}${d ? `<br><small class="${d.cls}">${d.txt}</small>` : ''}` : '<span class="suave">–</span>'}</td>`;
+    }).join('')}</tr>`).join('')}
+  </table></div>`;
+
+  const grafLinha = linhas.find(l => l[0] === evoGraf) || linhas[0];
+  const pts = M.filter(m => m[grafLinha[0]] != null).map(m => ({ data: m.data, v: m[grafLinha[0]] }));
+
+  return `
+  <section class="card"><h2>📈 Sua evolução <small>${L.length} avaliação(ões)</small></h2>
+    ${base ? `<div class="chips">
+      <button class="chip ${evoBase === 'ant' ? 'on' : ''}" data-acao="evoBase" data-b="ant">Desde a anterior (${fmtData(M.at(-2).data)})</button>
+      ${L.length > 2 ? `<button class="chip ${evoBase === 'ini' ? 'on' : ''}" data-acao="evoBase" data-b="ini">Desde a primeira (${fmtData(M[0].data)})</button>` : ''}
+    </div>
+    <p class="suave">${fmtData(base.data)} → ${fmtData(ult.data)} · ${diffDias(base.data, ult.data)} dias</p>`
+    : '<p class="suave">Faça a segunda avaliação para ver quanto mudou. Por enquanto, estes são seus números de partida.</p>'}
+    <div class="evogrid">${destaques.map(cartao).join('')}</div>
+    ${resumo}
+    <p class="suave">Verde = melhorou · vermelho = piorou. O número entre parênteses é quanto mudou em %.</p>
+  </section>
+
+  ${pts.length >= 2 ? `<section class="card grafico"><h2>📉 Gráfico</h2>
+    <div class="chips">${linhas.slice(0, 7).concat(linhas.filter(l => l[0].startsWith('c:'))).filter(l => M.filter(m => m[l[0]] != null).length >= 2)
+      .map(([k, n]) => `<button class="chip ${k === grafLinha[0] ? 'on' : ''}" data-acao="evoGraf" data-k="${k}">${n}</button>`).join('')}</div>
+    ${miniGrafico(pts, MAIOR_MELHOR.includes(grafLinha[0]) ? '#3ddc84' : '#ffa53d', v => num(v, grafLinha[3] > 1 ? 2 : 0))}
+  </section>` : ''}
+
+  <section class="card"><h2>📜 Todas as medidas</h2>
+    <p class="suave">Embaixo de cada número aparece quanto mudou em relação à avaliação anterior. Arraste a tabela para o lado para ver as mais antigas.</p>
+    ${tabela}
+    ${prot ? `<p class="suave">% de gordura calculado pelo protocolo ${PROTOCOLOS[prot].nome}${M.some(m => m.outroProt) ? ' (* = outro protocolo, porque faltaram dobras naquela avaliação)' : ''}.</p>` : ''}
+  </section>`;
+}
+
+// envolve a tela de peso com as três partes: Peso | Dobras e medidas
 const telaPesoBase = TELAS.peso[1];
 TELAS.peso = ['Corpo', () => `
   <div class="segmento">
     <button class="${subCorpo === 'peso' ? 'on' : ''}" data-acao="subCorpo" data-s="peso">⚖️ Peso</button>
-    <button class="${subCorpo === 'aval' ? 'on' : ''}" data-acao="subCorpo" data-s="aval">📏 Dobras e medidas</button>
+    <button class="${subCorpo === 'aval' ? 'on' : ''}" data-acao="subCorpo" data-s="aval">📏 Avaliação</button>
+    <button class="${subCorpo === 'evo' ? 'on' : ''}" data-acao="subCorpo" data-s="evo">📈 Evolução</button>
   </div>
-  ${subCorpo === 'aval' ? telaAvaliacao() : telaPesoBase()}`];
+  ${subCorpo === 'aval' ? telaAvaliacao() : subCorpo === 'evo' ? telaEvolucao() : telaPesoBase()}`];
 
 // ---------- ações ----------
 Object.assign(ACOES, {
   subCorpo: el => { subCorpo = el.dataset.s; render(); },
+  evoBase: el => { evoBase = el.dataset.b; render(); },
+  evoGraf: el => { evoGraf = el.dataset.k; render(); },
   avNova: () => novoRascunho(),
   avFoco: el => { db.avalRascunho.foco = el.dataset.k; salvar(); render(); },
   avCancelar: () => { if (confirm('Descartar esta avaliação?')) { db.avalRascunho = null; salvar(); render(); } },

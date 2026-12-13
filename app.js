@@ -43,6 +43,7 @@ function novo() {
     avaliacoes: [],    // avaliações físicas (dobras + circunferências)
     avalRascunho: null,
     alimCustom: [],     // alimentos cadastrados pelo rótulo
+    coach: [],          // conversa com o Coach (IA)
     pesos: [],   // {data, kg}
     doses: [],   // {data, mg, local}
     dias: {},    // 'AAAA-MM-DD': {agua, aguaTs, prot:[{nome,g}], sint:{}, fibra:{}}
@@ -442,6 +443,7 @@ function render() {
   $('#subtitulo').textContent = aba === 'hoje' ? fmtDataLonga(hoje()) : '';
   $('#view').innerHTML = fn();
   document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
+  const fab = $('#fabCoach'); if (fab) fab.hidden = !TELAS.coach || aba === 'coach';
 }
 function irPara(a) { aba = a; render(); window.scrollTo(0, 0); }
 

@@ -108,6 +108,11 @@ const ALIM_BASE = [
 ];
 const ALIM = Object.fromEntries(ALIM_BASE.map(([nome, kcal, p, c, g, fi, por, tags]) =>
   [nome, { id: nome, nome, kcal, p, c, g, fi, por: [...por, ['gramas', 1]], tags: tags ? tags.split(' ') : [] }]));
+// tabela TACO completa (taco.js) entra depois dos itens com porção caseira
+const TAGS_GRUPO = { 4: 'b12 d', 5: 'b12 fe', 6: 'ca b12', 8: 'b12 d', 13: 'fe k mg', 14: 'mg' };
+if (typeof TACO !== 'undefined') for (const [nome, kcal, p, c, g, fi, gr] of TACO) {
+  if (!ALIM[nome]) ALIM[nome] = { id: nome, nome, kcal, p, c, g, fi, taco: true, por: [['100 g', 100], ['gramas', 1]], tags: TAGS_GRUPO[gr] ? TAGS_GRUPO[gr].split(' ') : [] };
+}
 
 const REFEICOES = [['cafe', '☕ Café da manhã'], ['almoco', '🍛 Almoço'], ['lanche', '🍎 Lanche'], ['jantar', '🍽️ Jantar'], ['ceia', '🌙 Ceia']];
 const NUTRIENTES = {
@@ -234,6 +239,7 @@ function telaComida() {
   return `
   ${cardResumoDieta()}
   ${dicasDieta()}
+  ${TELAS.coach ? `<section class="card"><h2>🤖 Contar o que comi</h2><p class="suave">Escreva do seu jeito ou mande foto do prato: o Coach separa os alimentos, calcula pela tabela TACO e você confirma.</p><button class="btn" data-ir="coach">Falar com o Coach</button></section>` : ''}
 
   ${REFEICOES.map(([k, nome]) => {
     const itens = d.ref[k] || [], kc = itens.reduce((s, i) => s + i.kcal, 0), pr = itens.reduce((s, i) => s + i.p, 0);
