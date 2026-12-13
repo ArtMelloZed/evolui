@@ -232,3 +232,30 @@ textarea { font: inherit; color: var(--texto); background: var(--card2); border:
 .ondemedir { font-size: 11px; font-weight: 500; color: var(--azul); margin-left: 4px; }
 .guiadobra { border-top: 1px solid var(--borda); padding: 8px 0; }
 .guiadobra summary { font-weight: 500; }
+
+/* animações dos exercícios */
+.anim { width: 100%; height: auto; display: block; background: rgba(255,255,255,.03); border: 1px solid var(--borda); border-radius: 12px; }
+.anim .osso { fill: none; stroke: var(--texto); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.anim .tras { stroke: #7d8699; }
+.anim .tronco { stroke-width: 9; }
+.anim .cabeca { fill: var(--texto); }
+.anim .chao { stroke: #3a4150; stroke-width: 2; }
+.anim .estatico * { fill: none; stroke: #5a6377; stroke-width: 3; }
+.anim .estatico rect { fill: #3a4150; stroke: none; }
+.anim .prop { fill: var(--laranja); }
+.anim .pt { opacity: .55; }
+.anim .cabo { fill: none; stroke: #9aa3b2; stroke-width: 1.5; }
+.anim .luva { fill: var(--vermelho); }
+.anim .saco { fill: #8a5a3c; }
+.comofazer { display: grid; grid-template-columns: minmax(120px, 42%) 1fr; gap: 12px; align-items: start; margin-top: 8px; }
+.comofazer p { margin: 0 0 10px; }
+.comofazer .video { display: inline-block; text-decoration: none; font-size: 13px; padding: 8px 12px; }
+.exanim.mini { float: right; width: 96px; margin: -4px 0 6px 10px; }
+.carga { max-width: 160px; margin-bottom: 6px; }
+h3.grupo { margin: 14px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+.exlib { border-top: 1px solid var(--borda); padding: 8px 0; }
+.exlib summary { font-weight: 500; }
+.btn.apagado { opacity: .45; }
+#tmCombo .exanim { width: min(220px, 60vw); margin: 0 auto 6px; }
+#tmCombo .exanim .anim { background: rgba(0,0,0,.25); }
+.dica, .series { clear: both; }

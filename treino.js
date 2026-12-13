@@ -1,38 +1,158 @@
 'use strict';
 /* =========================================================
-   Evolui — fase 2: treino em casa
-   (saco de boxe, corda, barra fixa, halter, peso do corpo)
+   Evolui — fase 2: treino em casa, casa + saco de boxe ou academia.
+   O plano se molda ao objetivo, ao peso e à última avaliação física.
    Usa as funções e o "db" do app.js.
    ========================================================= */
 
+// ---------- onde treina ----------
+const LOCAIS_TREINO = {
+  casa:     { ic: '🏠', nome: 'Casa', txt: 'halter, barra fixa e peso do corpo' },
+  casaBoxe: { ic: '🥊', nome: 'Casa + saco de boxe', txt: 'casa + saco de boxe e corda' },
+  academia: { ic: '🏋️', nome: 'Academia', txt: 'máquinas, barras, halteres e cabos' },
+};
+const localTreino = () => LOCAIS_TREINO[db.perfil.localTreino] ? db.perfil.localTreino : 'casaBoxe';
+const emCasa = () => localTreino() !== 'academia';
+
 // ---------- catálogo ----------
+// onde: c = casa, a = academia · iso = exercício isolado (1 série a menos) · carga = anota kg
 const EXERCICIOS = {
-  goblet:  { nome: 'Agachamento goblet', halter: true, faixa: [8, 15], series: 3, desc: 90,
+  goblet:  { nome: 'Agachamento goblet', grupo: 'Pernas', onde: 'ca', halter: true, faixa: [8, 15], series: 3, desc: 90,
     como: 'Segure o halter em pé, junto ao peito. Pés na largura dos ombros, desça como se fosse sentar numa cadeira, peito alto, joelhos acompanhando a ponta dos pés.' },
-  flexao:  { nome: 'Flexão', faixa: [6, 15], series: 3, desc: 75,
+  agacha:  { nome: 'Agachamento livre', grupo: 'Pernas', onde: 'c', faixa: [12, 20], series: 3, desc: 60,
+    como: 'Sem peso. Pés na largura dos ombros, braços à frente para equilibrar. Desça com o quadril para trás até as coxas ficarem paralelas ao chão e suba empurrando o chão.' },
+  sentaLevanta: { nome: 'Sentar e levantar da cadeira', grupo: 'Pernas', onde: 'c', faixa: [10, 15], series: 3, desc: 60,
+    como: 'Cadeira firme atrás de você. Desça devagar até encostar o bumbum, sem se jogar, e levante sem usar as mãos. Ótimo para começar sem forçar os joelhos.' },
+  avanco:  { nome: 'Avanço alternado', grupo: 'Pernas', onde: 'ca', halter: true, cada: true, faixa: [8, 12], series: 3, desc: 90,
+    como: 'Dê um passo à frente e desça até os dois joelhos ficarem perto de 90°. Volte e troque de perna. Pode segurar o halter no peito ou um em cada mão.' },
+  terra:   { nome: 'Terra romeno', grupo: 'Pernas', onde: 'c', halter: true, faixa: [10, 15], series: 3, desc: 90,
+    como: 'Halter na frente das coxas, joelhos levemente dobrados. Leve o quadril para trás descendo o halter rente às pernas, coluna reta, até sentir a parte de trás da coxa. Volte contraindo o glúteo.' },
+  ponte:   { nome: 'Ponte de glúteo', grupo: 'Pernas', onde: 'c', faixa: [12, 20], series: 3, desc: 60, iso: true,
+    como: 'Deitado, joelhos dobrados, pés no chão. Suba o quadril contraindo o glúteo e segure 1 s em cima. Ficou fácil? Ponha o halter no quadril.' },
+  panturrilha: { nome: 'Panturrilha em pé', grupo: 'Pernas', onde: 'ca', faixa: [12, 20], series: 3, desc: 45, iso: true,
+    como: 'Na ponta de um degrau (ou no chão), suba na ponta dos pés o máximo que der, segure 1 s e desça devagar até alongar. Na academia, use a máquina de panturrilha.' },
+  legpress: { nome: 'Leg press 45°', grupo: 'Pernas', onde: 'a', carga: true, faixa: [10, 15], series: 3, desc: 90,
+    como: 'Costas e quadril colados no banco, pés no meio da plataforma na largura dos ombros. Destrave, desça até os joelhos chegarem perto de 90° sem tirar o quadril do banco e empurre sem travar os joelhos no final.' },
+  agachBarra: { nome: 'Agachamento com barra', grupo: 'Pernas', onde: 'a', carga: true, faixa: [8, 12], series: 3, desc: 120,
+    como: 'Barra apoiada no trapézio (atrás do pescoço), mãos firmes. Desça com o quadril para trás e peito alto até as coxas ficarem paralelas ao chão; suba empurrando o chão. Comece no Smith se for a primeira vez.' },
+  extensora: { nome: 'Cadeira extensora', grupo: 'Pernas', onde: 'a', carga: true, iso: true, faixa: [10, 15], series: 3, desc: 60,
+    como: 'Ajuste o encosto para o joelho ficar alinhado com o eixo da máquina e o rolo logo acima do tornozelo. Estique as pernas, segure 1 s em cima e desça devagar.' },
+  flexora: { nome: 'Mesa flexora', grupo: 'Pernas', onde: 'a', carga: true, iso: true, faixa: [10, 15], series: 3, desc: 60,
+    como: 'Deitado de barriga para baixo, rolo logo acima do calcanhar, joelho fora do banco. Traga o calcanhar em direção ao bumbum sem tirar o quadril do banco e volte devagar.' },
+  stiff:   { nome: 'Stiff com barra', grupo: 'Pernas', onde: 'a', carga: true, faixa: [8, 12], series: 3, desc: 90,
+    como: 'Barra na frente das coxas, joelhos levemente dobrados. Leve o quadril para trás descendo a barra rente às pernas, coluna reta, até sentir a parte de trás da coxa. Volte contraindo o glúteo.' },
+  flexao:  { nome: 'Flexão', grupo: 'Peito', onde: 'c', faixa: [6, 15], series: 3, desc: 75,
     niveis: ['na parede', 'inclinada (mesa/sofá)', 'com joelho no chão', 'completa', 'pés elevados'],
     como: 'Mãos um pouco mais abertas que os ombros, corpo reto como uma prancha, desça o peito até perto do apoio e empurre de volta.' },
-  remada:  { nome: 'Remada unilateral', halter: true, cada: true, faixa: [8, 15], series: 3, desc: 75,
-    como: 'Apoie mão e joelho numa cadeira ou sofá, costas retas. Puxe o halter até a cintura levando o cotovelo para trás. Desça devagar.' },
-  terra:   { nome: 'Terra romeno', halter: true, faixa: [10, 15], series: 3, desc: 90,
-    como: 'Halter na frente das coxas, joelhos levemente dobrados. Leve o quadril para trás descendo o halter rente às pernas, coluna reta, até sentir a parte de trás da coxa. Volte contraindo o glúteo.' },
-  prancha: { nome: 'Prancha', seg: true, faixa: [20, 60], series: 3, desc: 60,
-    como: 'Antebraços no chão, corpo reto da cabeça ao calcanhar. Contraia abdômen e glúteo; não deixe o quadril cair.' },
-  avanco:  { nome: 'Avanço alternado', halter: true, cada: true, faixa: [8, 12], series: 3, desc: 90,
-    como: 'Dê um passo à frente e desça até os dois joelhos ficarem perto de 90°. Volte e troque de perna. Pode segurar o halter no peito.' },
-  ombro:   { nome: 'Desenvolvimento de ombro', halter: true, cada: true, faixa: [8, 15], series: 3, desc: 75,
+  supino:  { nome: 'Supino reto', grupo: 'Peito', onde: 'a', carga: true, faixa: [8, 12], series: 3, desc: 120,
+    como: 'Deitado no banco, olhos embaixo da barra, pés firmes no chão. Mãos um pouco mais abertas que os ombros. Desça a barra até encostar no meio do peito, cotovelos a uns 45° do corpo, e empurre.' },
+  supinoInc: { nome: 'Supino inclinado com halteres', grupo: 'Peito', onde: 'a', carga: true, faixa: [8, 12], series: 3, desc: 90,
+    como: 'Banco a 30–45°. Halteres na altura do peito, desça até sentir alongar o peito e empurre para cima juntando levemente em cima.' },
+  remada:  { nome: 'Remada unilateral', grupo: 'Costas', onde: 'ca', halter: true, cada: true, faixa: [8, 15], series: 3, desc: 75,
+    como: 'Apoie mão e joelho num banco, cadeira ou sofá, costas retas. Puxe o halter até a cintura levando o cotovelo para trás. Desça devagar.' },
+  puxada:  { nome: 'Puxada frontal', grupo: 'Costas', onde: 'a', carga: true, faixa: [8, 12], series: 3, desc: 90,
+    como: 'Coxas presas no apoio, mãos mais abertas que os ombros. Puxe a barra até a parte de cima do peito, levando os cotovelos para baixo e o peito para cima. Volte devagar com os braços esticados.' },
+  remadaBaixa: { nome: 'Remada baixa (cabo)', grupo: 'Costas', onde: 'a', carga: true, faixa: [10, 12], series: 3, desc: 90,
+    como: 'Sentado, pés na plataforma, joelhos levemente dobrados, coluna reta. Puxe o triângulo até a barriga, juntando as escápulas, e volte esticando os braços sem curvar as costas.' },
+  ombro:   { nome: 'Desenvolvimento de ombro', grupo: 'Ombros', onde: 'ca', halter: true, cada: true, faixa: [8, 15], series: 3, desc: 75,
     como: 'Sentado ou em pé, halter na altura do ombro. Empurre para cima sem arquear a lombar e desça controlando.' },
-  ponte:   { nome: 'Ponte de glúteo', faixa: [12, 20], series: 3, desc: 60,
-    como: 'Deitado, joelhos dobrados, pés no chão. Suba o quadril contraindo o glúteo e segure 1 s em cima. Ficou fácil? Ponha o halter no quadril.' },
-  rosca:   { nome: 'Rosca bíceps', halter: true, cada: true, faixa: [10, 15], series: 2, desc: 60,
+  rosca:   { nome: 'Rosca bíceps', grupo: 'Braços', onde: 'ca', halter: true, cada: true, iso: true, faixa: [10, 15], series: 2, desc: 60,
     como: 'Cotovelo colado no corpo, suba o halter sem balançar o tronco e desça devagar.' },
-  triceps: { nome: 'Tríceps francês', halter: true, faixa: [10, 15], series: 2, desc: 60,
+  roscaBarra: { nome: 'Rosca direta com barra', grupo: 'Braços', onde: 'a', carga: true, iso: true, faixa: [8, 12], series: 3, desc: 60,
+    como: 'Em pé, barra nas mãos com palmas para frente, cotovelos colados no corpo. Suba sem jogar o tronco para trás e desça devagar.' },
+  triceps: { nome: 'Tríceps francês', grupo: 'Braços', onde: 'c', halter: true, iso: true, faixa: [10, 15], series: 2, desc: 60,
     como: 'Segure o halter com as duas mãos atrás da cabeça, cotovelos apontando para cima. Estique os braços sem abrir os cotovelos.' },
+  tricepsPulley: { nome: 'Tríceps no pulley', grupo: 'Braços', onde: 'a', carga: true, iso: true, faixa: [10, 15], series: 3, desc: 60,
+    como: 'De frente para o cabo, cotovelos colados na lateral do corpo. Empurre a barra (ou corda) para baixo até esticar os braços e volte só até 90°, sem mexer os cotovelos.' },
+  prancha: { nome: 'Prancha', grupo: 'Abdômen', onde: 'ca', seg: true, faixa: [20, 60], series: 3, desc: 60,
+    como: 'Antebraços no chão, corpo reto da cabeça ao calcanhar. Contraia abdômen e glúteo; não deixe o quadril cair.' },
+  abdominal: { nome: 'Abdominal supra', grupo: 'Abdômen', onde: 'ca', iso: true, faixa: [12, 20], series: 3, desc: 45,
+    como: 'Deitado, joelhos dobrados, mãos cruzadas no peito. Tire só as escápulas do chão contraindo o abdômen (não puxe o pescoço) e desça devagar.' },
 };
+// movimentos dos circuitos (não entram na ficha de força)
+const MOVS_CARDIO = {
+  joelhoAlto: ['Corrida parada com joelho alto', 'Corra no lugar subindo os joelhos até a altura do quadril, braços acompanhando.'],
+  marcha: ['Marcha parada', 'Marche no lugar subindo bem os joelhos, sem pular. Baixo impacto.'],
+  escalador: ['Escalador (mountain climber)', 'Em posição de flexão, traga um joelho de cada vez em direção ao peito, rápido, sem levantar o quadril.'],
+  burpee: ['Burpee', 'Agache, apoie as mãos, jogue as pernas para trás (prancha), volte e salte com os braços para cima.'],
+  sombra: ['Soco no ar (sombra)', 'Base de boxe, solte socos alternados no ar, girando o quadril, mãos voltando ao rosto.'],
+  avancoTras: ['Avanço para trás', 'Dê um passo para trás e desça até o joelho de trás quase tocar o chão. Volte e troque de perna.'],
+  agacha: ['Agachamento livre', 'Desça com o quadril para trás até as coxas ficarem paralelas ao chão e suba.'],
+  sentaLevanta: ['Sentar e levantar', 'Sente e levante da cadeira sem usar as mãos.'],
+  corda: ['Pular corda', 'Pulos baixos na ponta dos pés; o giro vem dos punhos, não dos braços.'],
+};
+const GOLPES_ANIM = [['jab', '1 · Jab', 'Mão da frente, rápido e reto, volta para o rosto.'], ['direto', '2 · Direto', 'Mão de trás: gire o quadril e o pé de trás.'],
+  ['gancho', '3 · Gancho', 'Cotovelo na altura do ombro, gire o tronco; braço em “L”.'], ['uppercut', '5/6 · Uppercut', 'Dobre um pouco os joelhos e suba o soco de baixo para cima.'],
+  ['esquiva', 'E · Esquiva', 'Dobre os joelhos e desça o tronco, olhando para frente, mãos na guarda.']];
+
 const FICHAS = {
-  A: { nome: 'Treino A', ex: ['goblet', 'flexao', 'remada', 'terra', 'prancha'] },
-  B: { nome: 'Treino B', ex: ['avanco', 'ombro', 'barra', 'ponte', 'rosca', 'triceps'] },
+  A:  { nome: 'Treino A', ex: ['goblet', 'flexao', 'remada', 'terra', 'prancha'] },
+  B:  { nome: 'Treino B', ex: ['avanco', 'ombro', 'barra', 'ponte', 'rosca', 'triceps'] },
+  GA: { nome: 'Academia A', ex: ['legpress', 'supino', 'puxada', 'stiff', 'ombro', 'prancha'] },
+  GB: { nome: 'Academia B', ex: ['agachBarra', 'supinoInc', 'remadaBaixa', 'flexora', 'roscaBarra', 'tricepsPulley'] },
+  S1: { nome: 'Superior 1', ex: ['supino', 'puxada', 'ombro', 'remadaBaixa', 'roscaBarra', 'tricepsPulley'] },
+  I1: { nome: 'Inferior 1', ex: ['agachBarra', 'legpress', 'flexora', 'extensora', 'panturrilha', 'prancha'] },
+  S2: { nome: 'Superior 2', ex: ['supinoInc', 'remadaBaixa', 'puxada', 'ombro', 'tricepsPulley', 'rosca'] },
+  I2: { nome: 'Inferior 2', ex: ['stiff', 'legpress', 'avanco', 'extensora', 'panturrilha', 'abdominal'] },
 };
+// troca exercícios de impacto quando o plano pede pegar leve nas articulações
+const TROCA_LEVE = { avanco: 'sentaLevanta', agachBarra: 'legpress' };
+
+// ---------- plano: molda o treino pelo objetivo, peso e avaliação ----------
+const BASE_OBJ = {
+  perder: { nome: 'Perder gordura', series: 3, faixa: [12, 15], desc: 60, forca: 3, cardio: 3 },
+  manter: { nome: 'Manter', series: 3, faixa: [8, 12], desc: 90, forca: 3, cardio: 2 },
+  ganhar: { nome: 'Ganhar massa', series: 4, faixa: [6, 10], desc: 120, forca: 4, cardio: 1 },
+};
+function planoTreino() {
+  const p = db.perfil, obj = BASE_OBJ[p.objetivo] ? p.objetivo : 'perder', local = localTreino();
+  const pl = { ...BASE_OBJ[obj], faixa: [...BASE_OBJ[obj].faixa], obj, local, leve: false, motivos: [] };
+  const peso = pesoAtual(), imc = peso && p.altura ? peso / (p.altura / 100) ** 2 : null;
+  const avs = typeof avalsOrd === 'function' ? avalsOrd() : [];
+  const ult = avs.at(-1), cu = ult ? calcular(ult) : null, pct = cu?.pct ?? null;
+  const altoPct = p.sexo === 'F' ? 38 : 30, baixoPct = p.sexo === 'F' ? 22 : 14;
+
+  if ((pct != null && pct >= altoPct) || (imc != null && imc >= 35)) {
+    pl.leve = true;
+    pl.motivos.push(`🦵 ${pct != null ? `${num(pct)}% de gordura` : `IMC ${num(imc)}`}: cardio de <b>baixo impacto</b> (sem pulos) e trocas que poupam os joelhos. Quando baixar de ${pct != null ? `${altoPct}%` : 'IMC 35'}, os pulos voltam.`);
+  }
+  if (obj === 'perder' && pct != null && pct <= baixoPct)
+    pl.motivos.push(`✅ ${num(pct)}% de gordura já é bem baixo. Pense em mudar o foco para <b>Manter</b> ou <b>Ganhar massa</b>.`);
+  if (avs.length >= 2) {
+    const ca = calcular(avs.at(-2)), dp = ult.peso - avs.at(-2).peso;
+    if (ca.mm != null && cu.mm != null && dp < -1 && (ca.mm - cu.mm) / -dp > 0.3) {
+      const cortaCardio = pl.cardio > 2, maisSerie = pl.series < 4;
+      pl.series = Math.min(4, pl.series + 1); pl.cardio = Math.min(pl.cardio, 2); pl.forca = Math.max(pl.forca, 3);
+      pl.motivos.push(`💪 Na última avaliação ${num(ca.mm - cu.mm)} kg dos ${num(-dp)} kg perdidos foram massa magra: ${[maisSerie ? '<b>+1 série</b> nos exercícios de força' : 'força no máximo de séries', cortaCardio ? 'cardio limitado a 2×' : ''].filter(Boolean).join(' e ')}. Capriche na proteína.`);
+    } else if (ca.mm != null && cu.mm != null && cu.mm >= ca.mm && dp < 0)
+      pl.motivos.push('🔥 Última avaliação: perdeu peso sem perder massa magra. Plano mantido.');
+  }
+  const r = ritmoSemanal();
+  if (r && peso && obj === 'ganhar' && r.kg < 0) pl.motivos.push(`⚠️ Foco em ganhar massa, mas o peso está caindo (${num(r.kg)} kg/semana). Com o Mounjaro isso é esperado: priorize proteína e não falte nos treinos de força.`);
+  if (r && peso && r.kg < -peso * 0.01) {
+    pl.cardio = Math.min(pl.cardio, 2);
+    if (obj !== 'ganhar') pl.motivos.push(`⚡ Está perdendo rápido (${num(r.kg)} kg/semana, mais de 1% do peso): força em primeiro lugar e cardio moderado, para o que sai ser gordura.`);
+  }
+  if (p.pesoMeta && peso) {
+    if (obj === 'perder' && peso <= p.pesoMeta + 0.5) pl.motivos.push('🏆 Você chegou no peso meta! Que tal mudar o foco para <b>Manter</b>?');
+    else if (obj === 'perder') pl.motivos.push(`🎯 Faltam <b>${num(peso - p.pesoMeta)} kg</b> para a meta de ${num(p.pesoMeta)} kg.`);
+    else if (obj === 'ganhar' && peso < p.pesoMeta) pl.motivos.push(`🎯 Faltam <b>${num(p.pesoMeta - peso)} kg</b> para a meta. Coma com superávit leve e progrida as cargas.`);
+  }
+  if (p.idade >= 50) { pl.desc += 15; pl.motivos.push('⏱️ Acima de 50 anos: descanso um pouco maior entre as séries.'); }
+  if (!ult) pl.motivos.push('📏 Faça uma avaliação (Corpo → Dobras e medidas) para o plano se ajustar ao seu % de gordura e massa magra.');
+
+  pl.rotacao = local === 'academia' ? (obj === 'ganhar' ? ['S1', 'I1', 'S2', 'I2'] : ['GA', 'GB']) : ['A', 'B'];
+  pl.cardioTipos = local === 'academia' ? ['bike', 'esteira']
+    : local === 'casaBoxe' ? (pl.leve ? ['boxe', 'caminhada'] : ['boxe', 'corda'])
+    : (pl.leve ? ['circuitoLeve', 'caminhada'] : ['circuito', 'caminhada']);
+  return pl;
+}
+const exFicha = (f, pl = planoTreino()) => FICHAS[f].ex.map(id => pl.leve && TROCA_LEVE[id] ? TROCA_LEVE[id] : id);
+const seriesEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? 3 : e.iso ? Math.max(2, pl.series - 1) : pl.series; };
+const faixaEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? e.faixa : e.iso ? [pl.faixa[0] + 2, pl.faixa[1] + 3] : pl.faixa; };
+const descEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? 60 : e.iso ? Math.max(45, pl.desc - 30) : pl.desc; };
+const usaCarga = id => EXERCICIOS[id].carga || (EXERCICIOS[id].halter && localTreino() === 'academia');
+
 const FASES_BARRA = [
   { nome: 'Pendurado', meta: 30, series: 3, un: 's',
     como: 'Segure a barra com os braços esticados e fique pendurado o máximo que der. Se não aguentar, apoie a ponta dos pés numa cadeira.' },
@@ -51,14 +171,26 @@ const FASES_BARRA = [
 const GOLPES = { 1: 'jab', 2: 'direto', 3: 'gancho', 4: 'gancho de trás', 5: 'uppercut', 6: 'uppercut de trás', E: 'esquiva', B: 'bloqueio' };
 const COMBOS = ['1', '1-1', '1-2', '2', '1-1-2', '1-2-3', '3-2', '1-2-E', '1-B-2', '1-2-3-2', '2-3-2',
   'E-2-3', '1-6-3-2', '5-6', '1-2-5-2', '6-3-2', '1-2-3-E-3', '1-1-2-3-2'];
+const CIRC_FORTE = ['agacha', 'joelhoAlto', 'escalador', 'sombra', 'avancoTras', 'burpee'];
+const CIRC_LEVE = ['marcha', 'agacha', 'sombra', 'avancoTras', 'sentaLevanta'];
 const PRESETS = [
   { id: 'boxe1', tipo: 'boxe', nome: '🥊 Boxe iniciante', rounds: 3, trab: 120, desc: 60, combos: true },
   { id: 'boxe2', tipo: 'boxe', nome: '🥊 Boxe', rounds: 5, trab: 180, desc: 60, combos: true },
   { id: 'corda1', tipo: 'corda', nome: '🪢 Corda iniciante', rounds: 10, trab: 30, desc: 30 },
   { id: 'corda2', tipo: 'corda', nome: '🪢 Corda intermediária', rounds: 10, trab: 60, desc: 30 },
+  { id: 'circuito1', tipo: 'circuito', nome: '🔥 Circuito em casa', rounds: 12, trab: 30, desc: 30, exs: CIRC_FORTE },
+  { id: 'circuito2', tipo: 'circuito', nome: '🔥 Circuito puxado', rounds: 18, trab: 40, desc: 20, exs: CIRC_FORTE },
+  { id: 'circuitoLeve1', tipo: 'circuitoLeve', nome: '🌿 Circuito sem pulos', rounds: 10, trab: 30, desc: 30, exs: CIRC_LEVE },
+  { id: 'circuitoLeve2', tipo: 'circuitoLeve', nome: '🌿 Circuito sem pulos +', rounds: 15, trab: 40, desc: 20, exs: CIRC_LEVE },
+  { id: 'bike1', tipo: 'bike', nome: '🚴 Bike intervalada', rounds: 6, trab: 30, desc: 90, contaDesc: true },
+  { id: 'bike2', tipo: 'bike', nome: '🚴 Bike intervalada +', rounds: 10, trab: 40, desc: 80, contaDesc: true },
+  { id: 'esteira1', tipo: 'esteira', nome: '🚶 Esteira inclinada 25 min', rounds: 1, trab: 1500, desc: 0 },
+  { id: 'esteira2', tipo: 'esteira', nome: '🚶 Esteira inclinada 40 min', rounds: 1, trab: 2400, desc: 0 },
 ];
-const MET = { boxe: 5.5, corda: 11, caminhada: 3.5, outro: 5 }; // Compendium of Physical Activities
-const NOMES_TIPO = { boxe: '🥊 Boxe', corda: '🪢 Corda', caminhada: '🚶 Caminhada', outro: '🏃 Outro' };
+const PRESETS_LOCAL = { casa: ['circuito', 'circuitoLeve'], casaBoxe: ['boxe', 'corda', 'circuito', 'circuitoLeve'], academia: ['bike', 'esteira'] };
+// Compendium of Physical Activities
+const MET = { boxe: 5.5, corda: 11, caminhada: 3.5, circuito: 8, circuitoLeve: 4.5, bike: 7, esteira: 5.5, outro: 5 };
+const NOMES_TIPO = { boxe: '🥊 Boxe', corda: '🪢 Corda', circuito: '🔥 Circuito', circuitoLeve: '🌿 Circuito leve', bike: '🚴 Bike', esteira: '🚶 Esteira', caminhada: '🚶 Caminhada', outro: '🏃 Outro' };
 
 const fmtTempo = s => `${Math.floor(s / 60)}:${z(Math.floor(s % 60))}`;
 const kcal = (tipo, min) => Math.round((MET[tipo] || 5) * (pesoAtual() || 80) * min / 60);
@@ -67,9 +199,9 @@ const kcal = (tipo, min) => Math.round((MET[tipo] || 5) * (pesoAtual() || 80) * 
 const treinosOrd = () => [...db.treinos].sort((a, b) => a.data.localeCompare(b.data) || a.ts - b.ts);
 const ultimoComEx = id => treinosOrd().reverse().find(t => t.ex && t.ex[id]);
 const nivelEx = id => db.exNivel[id] ?? 1;
-function proximaFicha() {
-  const u = treinosOrd().reverse().find(t => t.tipo === 'forca' && FICHAS[t.ficha]);
-  return u && u.ficha === 'A' ? 'B' : 'A';
+function proximaFicha(pl = planoTreino()) {
+  const u = treinosOrd().reverse().find(t => t.tipo === 'forca' && pl.rotacao.includes(t.ficha));
+  return u ? pl.rotacao[(pl.rotacao.indexOf(u.ficha) + 1) % pl.rotacao.length] : pl.rotacao[0];
 }
 const inicioSemana = (d = hoje()) => addDias(d, -((parse(d).getDay() + 6) % 7));
 function treinosSemana() { const i = inicioSemana(); return db.treinos.filter(t => t.data >= i && t.data <= addDias(i, 6)); }
@@ -77,7 +209,7 @@ function diaLeve() {
   const s = db.dias[hoje()]?.sint || {};
   return (s.enjoo || 0) >= 3 || (s.vomito || 0) >= 2 || (s.tontura || 0) >= 3 || (s.cansaco || 0) >= 4;
 }
-const presetDe = tipo => db.treinos.filter(t => t.tipo === tipo).length >= 4 ? `${tipo}2` : `${tipo}1`;
+const presetDe = tipo => PRESETS.find(x => x.id === `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}`) ? `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}` : null;
 function rotulo(t) {
   if (t.tipo === 'forca') return t.ficha === 'barra' ? '🔝 Barra' : `💪 ${FICHAS[t.ficha]?.nome || 'Força'}`;
   return NOMES_TIPO[t.tipo] || t.tipo;
@@ -86,34 +218,41 @@ function rotulo(t) {
 function sugestaoHoje() {
   const feitos = db.treinos.filter(t => t.data === hoje());
   if (feitos.length) return { txt: `✅ Já treinou hoje: ${feitos.map(rotulo).join(', ')}. Boa!` };
-  if (diaLeve()) return { txt: '😮‍💨 Você marcou sintomas fortes hoje. Prefira algo leve: caminhada curta, alongamento ou corda bem tranquila. Descansar também conta.', acao: 'timer', id: 'corda1', btn: 'Corda leve' };
+  const pl = planoTreino();
+  if (diaLeve()) return pl.local === 'academia'
+    ? { txt: '😮‍💨 Você marcou sintomas fortes hoje. Prefira algo leve: esteira devagar ou alongamento. Descansar também conta.', acao: 'timer', id: 'esteira1', btn: 'Esteira leve' }
+    : { txt: '😮‍💨 Você marcou sintomas fortes hoje. Prefira algo leve: caminhada curta ou alongamento. Descansar também conta.' };
   const sem = treinosSemana(), forca = sem.filter(t => t.tipo === 'forca' && t.ficha !== 'barra').length;
+  const fullBody = !['S1', 'I1', 'S2', 'I2'].includes(pl.rotacao[0]);
   const ontemForca = db.treinos.some(t => t.data === addDias(hoje(), -1) && t.tipo === 'forca');
-  if (forca < 3 && !ontemForca) {
-    const f = proximaFicha();
-    return { txt: `💪 Dia de força: <b>${FICHAS[f].nome}</b> (${forca}/3 na semana).`, acao: 'ficha', id: f, btn: `Começar ${FICHAS[f].nome}` };
+  if (forca < pl.forca && !(fullBody && ontemForca)) {
+    const f = proximaFicha(pl);
+    return { txt: `💪 Dia de força: <b>${FICHAS[f].nome}</b> (${forca}/${pl.forca} na semana).`, acao: 'ficha', id: f, btn: `Começar ${FICHAS[f].nome}` };
   }
-  const cardio = sem.filter(t => t.tipo === 'boxe' || t.tipo === 'corda');
-  if (cardio.length < 3) {
-    const tipo = cardio.at(-1)?.tipo === 'boxe' ? 'corda' : 'boxe';
-    return { txt: tipo === 'boxe' ? '🥊 Dia de cardio no <b>saco de boxe</b>.' : '🪢 Dia de cardio na <b>corda</b>.', acao: 'timer', id: presetDe(tipo), btn: 'Começar' };
+  const cardio = sem.filter(t => t.tipo !== 'forca');
+  if (cardio.length < pl.cardio) {
+    const ult = cardio.at(-1)?.tipo, tipo = pl.cardioTipos.find(t => t !== ult) || pl.cardioTipos[0], id = presetDe(tipo);
+    return id ? { txt: `❤️ Dia de cardio: <b>${NOMES_TIPO[tipo]}</b> (${cardio.length}/${pl.cardio} na semana).`, acao: 'timer', id, btn: 'Começar' }
+      : { txt: `❤️ Dia de cardio: <b>caminhada de 30 a 40 min</b> em ritmo que dê para conversar. Depois registre em “Registrar sem timer”.` };
   }
   return { txt: '😴 Semana bem treinada! Hoje pode descansar ou fazer uma caminhada.' };
 }
 
-function dica(id) {
+function dica(id, x) {
   const e = EXERCICIOS[id], u = ultimoComEx(id)?.ex[id];
-  if (!u) return 'Primeira vez: vá num ritmo confortável e anote quantas fez.';
+  const [mn, mx] = x?.faixa || faixaEx(id, planoTreino()), nSeries = x?.series?.length || e.series;
+  if (!u) return usaCarga(id) ? 'Primeira vez: escolha uma carga que deixe 2 a 3 repetições sobrando no fim da série e anote o peso.' : 'Primeira vez: vá num ritmo confortável e anote quantas fez.';
   if (e.niveis && u.nivel !== nivelEx(id)) return 'Nível novo: comece com calma.';
-  const [mn, mx] = e.faixa, s = u.series;
-  if (s.length >= e.series && s.every(v => v >= mx)) {
+  const s = u.series;
+  if (s.length >= nSeries && s.every(v => v >= mx)) {
     if (e.niveis && nivelEx(id) < e.niveis.length - 1) return `🔥 Bateu o topo! Suba para o nível “${e.niveis[nivelEx(id) + 1]}”.`;
     if (e.seg) return '🔥 Bateu o topo! Faça +1 série ou segure mais tempo.';
+    if (usaCarga(id) && u.kg) return `🔥 Bateu o topo com ${num(u.kg)} kg! Hoje suba para <b>${num(Math.max(u.kg + 1, Math.round(u.kg * 1.05 / 2.5) * 2.5))} kg</b> (ou o próximo peso da máquina).`;
     if (e.halter) return '🔥 Bateu o topo! Hoje desça em 3 segundos em cada repetição (fica bem mais difícil com o mesmo peso).';
     return '🔥 Bateu o topo! Faça uma série a mais.';
   }
-  if (s.some(v => v < mn)) return 'Mantenha e capriche na técnica.';
-  return 'Tente +1 repetição em cada série.';
+  if (s.some(v => v < mn)) return usaCarga(id) && u.kg ? `Mantenha ${num(u.kg)} kg e capriche na técnica.` : 'Mantenha e capriche na técnica.';
+  return usaCarga(id) && u.kg ? `Mesma carga (${num(u.kg)} kg), tente +1 repetição em cada série.` : 'Tente +1 repetição em cada série.';
 }
 
 function progressoBarra() {
@@ -123,6 +262,47 @@ function progressoBarra() {
 }
 
 // ---------- telas ----------
+// cartão "como fazer": animação + texto + vídeo
+function blocoComoFazer(animId, nome, como, aberto = false) {
+  return `<div class="comofazer">
+    ${MOV[animId] ? `<div class="exanim">${animacao(animId)}</div>` : ''}
+    <div><p>${como}</p>
+    <a class="btn fantasma video" href="${linkVideo(nome)}" target="_blank" rel="noopener">▶ Ver vídeos no YouTube</a></div></div>`;
+}
+
+function cardPlano(pl) {
+  const L = LOCAIS_TREINO;
+  return `<section class="card"><h2>🎯 Seu plano</h2>
+    <p class="suave" style="margin:0 0 4px">Onde você treina?</p>
+    <div class="chips">${Object.entries(L).map(([k, l]) => `<button class="chip ${pl.local === k ? 'on' : ''}" data-acao="localTreino" data-k="${k}">${l.ic} ${l.nome}</button>`).join('')}</div>
+    <p class="suave" style="margin:8px 0 4px">Foco</p>
+    <div class="chips">${Object.entries(BASE_OBJ).map(([k, o]) => `<button class="chip ${pl.obj === k ? 'on' : ''}" data-acao="objTreino" data-k="${k}">${{ perder: '🔥', manter: '⚖️', ganhar: '💪' }[k]} ${o.nome}</button>`).join('')}</div>
+    <div class="stats" style="margin-top:12px">
+      <div><b>${pl.forca}×</b><span>força/semana</span></div>
+      <div><b>${pl.cardio}×</b><span>cardio/semana</span></div>
+      <div><b>${pl.series}×${pl.faixa[0]}–${pl.faixa[1]}</b><span>séries × reps</span></div>
+    </div>
+    <p class="suave">Descanso de ${fmtTempo(pl.desc)} entre séries · ${L[pl.local].txt}${pl.leve ? ' · <b style="color:var(--laranja)">baixo impacto</b>' : ''}.</p>
+    ${pl.motivos.length ? `<details ${pl.motivos.length ? 'open' : ''}><summary>Por que esse plano</summary><ul>${pl.motivos.map(m => `<li>${m}</li>`).join('')}</ul></details>` : ''}
+    <p class="suave" style="font-size:12px">O foco também ajusta as calorias na aba Comida.</p>
+  </section>`;
+}
+
+function cardBiblioteca(pl) {
+  const casa = pl.local !== 'academia', l = casa ? 'c' : 'a';
+  const grupos = {};
+  for (const [id, e] of Object.entries(EXERCICIOS)) if (e.onde.includes(l)) (grupos[e.grupo] ??= []).push([id, e.nome, e.como]);
+  if (casa) grupos['Barra fixa'] = [['barra', 'Barra fixa', 'Siga o “Programa da primeira barra” acima: cada fase prepara a próxima.']];
+  const cardio = pl.local === 'academia' ? [] : [...new Set([...(pl.local === 'casaBoxe' ? ['corda'] : []), ...(pl.leve ? CIRC_LEVE : CIRC_FORTE)])];
+  if (cardio.length) grupos['Cardio e circuito'] = cardio.map(id => [id, MOVS_CARDIO[id][0], MOVS_CARDIO[id][1]]);
+  if (pl.local === 'casaBoxe') grupos['Golpes de boxe'] = GOLPES_ANIM.map(([id, n, c]) => [id, n, c]);
+  return `<section class="card"><h2>📚 Como fazer cada exercício <small>${LOCAIS_TREINO[pl.local].nome}</small></h2>
+    <p class="suave">Toque no exercício para ver o movimento animado e abrir vídeos de execução.</p>
+    ${Object.entries(grupos).map(([g, lista]) => `<h3 class="grupo">${g}</h3>${lista.map(([id, n, c]) => `
+      <details class="exlib"><summary>${n}</summary>${blocoComoFazer(id, g === 'Golpes de boxe' ? `boxe ${n.split('· ')[1]} saco de pancada` : n, c)}</details>`).join('')}`).join('')}
+  </section>`;
+}
+
 function cardTreinoHoje() {
   if (db.sessao) return `<section class="card"><h2>🏋️ Treino em andamento</h2><button class="btn" data-ir="treino">Continuar treino</button></section>`;
   const s = sugestaoHoje();
@@ -131,17 +311,18 @@ function cardTreinoHoje() {
 }
 
 function cardSemana() {
+  const pl = planoTreino();
   const ini = inicioSemana(), sem = treinosSemana();
   const nomes = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const ic = t => t.tipo === 'forca' ? (t.ficha === 'barra' ? '🔝' : '💪') : (NOMES_TIPO[t.tipo] || '🏃').split(' ')[0];
   const forca = sem.filter(t => t.tipo === 'forca' && t.ficha !== 'barra').length;
   const cardio = sem.filter(t => t.tipo !== 'forca').length;
-  return `<section class="card"><h2>📅 Semana <small>💪 ${forca}/3 · ❤️ ${cardio}/3</small></h2>
+  return `<section class="card"><h2>📅 Semana <small>💪 ${forca}/${pl.forca} · ❤️ ${cardio}/${pl.cardio}</small></h2>
     <div class="semana">${nomes.map((n, i) => {
       const d = addDias(ini, i), ts = sem.filter(t => t.data === d);
       return `<div class="${d === hoje() ? 'hoje' : ''}"><span>${n}</span><b>${ts.map(ic).join('') || '·'}</b></div>`;
     }).join('')}</div>
-    <p class="suave">Plano: 3 dias de força (é o que segura o músculo com o Mounjaro) + 2 a 3 de cardio.</p></section>`;
+    <p class="suave">Plano: ${pl.forca} dias de força (é o que segura o músculo com o Mounjaro) + ${pl.cardio} de cardio.</p></section>`;
 }
 
 function cardBarraPrograma() {
@@ -149,38 +330,43 @@ function cardBarraPrograma() {
   return `<section class="card"><h2>🔝 Programa da primeira barra <small>fase ${f + 1}/${FASES_BARRA.length}</small></h2>
     <ol class="passos">${FASES_BARRA.map((x, i) => `<li class="${i < f ? 'feito' : i === f ? 'atual' : ''}">${i < f ? '✅' : i === f ? '👉' : '🔒'} ${x.nome}</li>`).join('')}</ol>
     <p><b>Agora: ${F.nome}</b> · meta ${F.series}×${F.meta} ${F.un}</p>
-    <p class="suave">${F.como}</p>
+    ${blocoComoFazer(f >= 3 ? 'barra' : '', `barra fixa ${F.nome}`, F.como)}
     <p class="suave">Bata a meta em 2 treinos diferentes para liberar a próxima fase (${p}/2).</p>
     <button class="btn azul" data-acao="iniciarFicha" data-id="barra">Treinar barra agora</button></section>`;
 }
 
 function telaTreino() {
   if (db.sessao) return telaSessao();
-  const s = sugestaoHoje(), p = db.perfil;
+  const s = sugestaoHoje(), p = db.perfil, pl = planoTreino();
   const hist = treinosOrd().reverse().slice(0, 12);
+  const presets = PRESETS.filter(x => PRESETS_LOCAL[pl.local].includes(x.tipo));
+  const tiposTimer = [...new Set(presets.map(x => x.tipo))];
   return `
   <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>
     ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>
 
+  ${cardPlano(pl)}
+
   ${cardSemana()}
 
-  <section class="card"><h2>💪 Força</h2>
+  <section class="card"><h2>💪 Força <small>${pl.rotacao.length > 2 ? 'na ordem, 4× por semana' : 'alternando'}</small></h2>
     <div class="grade2">
-      ${Object.entries(FICHAS).map(([k, f]) => `<button class="btn fantasma" data-acao="iniciarFicha" data-id="${k}"><b>${f.nome}</b><br><span class="suave">${f.ex.map(id => id === 'barra' ? 'Barra' : EXERCICIOS[id].nome.split(' ')[0]).join(' · ')}</span></button>`).join('')}
+      ${pl.rotacao.map(k => `<button class="btn fantasma" data-acao="iniciarFicha" data-id="${k}"><b>${FICHAS[k].nome}</b><br><span class="suave">${exFicha(k, pl).map(id => id === 'barra' ? 'Barra' : EXERCICIOS[id].nome.split(' (')[0]).join(' · ')}</span></button>`).join('')}
     </div>
-    <div class="linha" style="margin-top:10px">
+    ${emCasa() ? `<div class="linha" style="margin-top:10px">
       <label>Peso do halter (kg)<input data-campo="halterKg" type="number" inputmode="decimal" step="0.5" value="${p.halterKg}"></label>
       <span class="fixo suave" style="padding-bottom:12px">${p.halterConfirmado ? '✅ pesado' : '⚠️ estimado'}</span>
-    </div>
+    </div>` : '<p class="suave" style="margin-top:8px">Na academia você anota a carga de cada exercício e o app diz quando subir.</p>'}
   </section>
 
-  ${cardBarraPrograma()}
+  ${emCasa() ? cardBarraPrograma() : ''}
 
-  <section class="card"><h2>⏱️ Timer de rounds</h2>
-    <div class="grade2">${PRESETS.map(x => `<button class="btn fantasma" data-acao="iniciarPreset" data-id="${x.id}"><b>${x.nome}</b><br><span class="suave">${x.rounds}× ${fmtTempo(x.trab)} / ${fmtTempo(x.desc)}</span></button>`).join('')}</div>
+  <section class="card"><h2>⏱️ Cardio com timer</h2>
+    <div class="grade2">${presets.map(x => `<button class="btn fantasma ${pl.cardioTipos.includes(x.tipo) ? '' : 'apagado'}" data-acao="iniciarPreset" data-id="${x.id}"><b>${x.nome}</b><br><span class="suave">${x.rounds > 1 ? `${x.rounds}× ${fmtTempo(x.trab)} / ${fmtTempo(x.desc)}` : `${Math.round(x.trab / 60)} min`}</span></button>`).join('')}</div>
+    ${pl.leve ? '<p class="suave">Os apagados têm pulos: prefira os outros por enquanto.</p>' : ''}
     <details style="margin-top:10px"><summary>Montar o meu</summary>
       <div class="grade2" style="margin-top:8px">
-        <label>Tipo<select id="tmTipo"><option value="boxe">Boxe</option><option value="corda">Corda</option></select></label>
+        <label>Tipo<select id="tmTipo">${tiposTimer.map(t => `<option value="${t}">${NOMES_TIPO[t]}</option>`).join('')}</select></label>
         <label>Rounds<input id="tmRounds" type="number" inputmode="numeric" value="6"></label>
         <label>Trabalho (s)<input id="tmTrab" type="number" inputmode="numeric" value="60"></label>
         <label>Descanso (s)<input id="tmDesc" type="number" inputmode="numeric" value="30"></label>
@@ -188,15 +374,15 @@ function telaTreino() {
       <button class="btn largo" style="margin-top:8px" data-acao="iniciarCustom">Começar</button>
     </details>
     <div class="chips" style="margin-top:10px">
-      <button class="chip ${p.voz ? 'on' : ''}" data-acao="toggle" data-k="voz">🗣️ Voz falando os combos</button>
+      <button class="chip ${p.voz ? 'on' : ''}" data-acao="toggle" data-k="voz">🗣️ Voz ${pl.local === 'casaBoxe' ? 'falando os combos' : 'avisando cada exercício'}</button>
     </div>
-    <details style="margin-top:10px"><summary>🥊 Números dos golpes</summary><ul>
+    ${pl.local === 'casaBoxe' ? `<details style="margin-top:10px"><summary>🥊 Números dos golpes</summary><ul>
       <li><b>1</b> jab · <b>2</b> direto · <b>3</b> gancho · <b>4</b> gancho de trás</li>
       <li><b>5</b> uppercut · <b>6</b> uppercut de trás · <b>E</b> esquiva · <b>B</b> bloqueio</li>
       <li>Use bandagem e luva no saco para proteger punho e dedos.</li>
       <li>Gire o quadril e o pé de trás no direto e nos ganchos; a força vem do chão.</li>
       <li>Mão de volta pro rosto depois de cada golpe.</li>
-    </ul></details>
+    </ul><p class="suave">A animação de cada golpe está em “Como fazer cada exercício”, lá embaixo.</p></details>` : ''}
   </section>
 
   <section class="card"><h2>📝 Registrar sem timer</h2>
@@ -207,6 +393,8 @@ function telaTreino() {
     </div>
   </section>
 
+  ${cardBiblioteca(pl)}
+
   <section class="card"><h2>📜 Histórico</h2>
     ${hist.length ? `<ul class="lista">${hist.map(t => `<li><span>${fmtData(t.data)} · ${rotulo(t)}</span><span class="suave">${t.min ? `${num(t.min)} min` : ''}${t.kcal ? ` · ~${t.kcal} kcal` : ''}${t.ex ? ` · ${Object.keys(t.ex).length} exerc.` : ''} <button data-acao="delTreino" data-ts="${t.ts}" aria-label="remover">✕</button></span></li>`).join('')}</ul>` : '<p class="suave">Nenhum treino ainda. Bora começar!</p>'}
   </section>`;
@@ -216,10 +404,11 @@ function telaTreino() {
 const novasSeries = n => Array.from({ length: n }, () => ({ v: '', ok: false }));
 function iniciarFicha(f) {
   if (db.sessao && !confirm('Já tem um treino em andamento. Descartar e começar outro?')) return;
-  const ids = f === 'barra' ? ['barra'] : FICHAS[f].ex, ex = {};
+  const pl = planoTreino(), ids = f === 'barra' ? ['barra'] : exFicha(f, pl), ex = {};
   for (const id of ids) {
     if (id === 'barra') ex.barra = { fase: db.barra.fase, series: novasSeries(FASES_BARRA[db.barra.fase].series) };
-    else ex[id] = { nivel: EXERCICIOS[id].niveis ? nivelEx(id) : undefined, series: novasSeries(EXERCICIOS[id].series) };
+    else ex[id] = { nivel: EXERCICIOS[id].niveis ? nivelEx(id) : undefined, series: novasSeries(seriesEx(id, pl)),
+      faixa: faixaEx(id, pl), desc: descEx(id, pl), kg: usaCarga(id) ? (ultimoComEx(id)?.ex[id].kg ?? '') : undefined };
   }
   db.sessao = { ficha: f, data: hoje(), ini: Date.now(), ex };
   salvar(); irPara('treino');
@@ -241,15 +430,17 @@ function telaSessao() {
       return `<section class="card"><h2>🔝 ${F.nome} <small>fase ${x.fase + 1} · meta ${F.series}×${F.meta} ${F.un}</small></h2>
         ${ult ? `<p class="suave">Última: ${ult.series.join(', ')} ${F.un}</p>` : ''}
         ${linhaSeries('barra', x, ult?.series, F.meta)}
-        <details><summary>Como fazer</summary><p>${F.como}</p></details></section>`;
+        <details><summary>Como fazer</summary>${blocoComoFazer(x.fase >= 3 ? 'barra' : '', `barra fixa ${F.nome}`, F.como)}</details></section>`;
     }
-    const e = EXERCICIOS[id], u = ultimoComEx(id)?.ex[id];
-    return `<section class="card"><h2>${e.nome}${e.halter ? ` <small>halter ${num(db.perfil.halterKg)} kg</small>` : ''}</h2>
-      <p class="suave">${e.series}×${e.faixa[0]}–${e.faixa[1]} ${e.seg ? 'segundos' : 'repetições'}${e.cada ? ' (cada lado)' : ''}${u ? ` · última vez: ${u.series.join(', ')}` : ''}</p>
+    const e = EXERCICIOS[id], u = ultimoComEx(id)?.ex[id], fx = x.faixa || e.faixa;
+    return `<section class="card"><h2>${e.nome}${e.halter && !usaCarga(id) ? ` <small>halter ${num(db.perfil.halterKg)} kg</small>` : ''}</h2>
+      <div class="exanim mini">${animacao(id)}</div>
+      <p class="suave">${x.series.length}×${fx[0]}–${fx[1]} ${e.seg ? 'segundos' : 'repetições'}${e.cada ? ' (cada lado)' : ''}${u ? ` · última vez: ${u.series.join(', ')}${u.kg ? ` com ${num(u.kg)} kg` : ''}` : ''}</p>
+      ${usaCarga(id) ? `<label class="carga">Carga (kg)<input data-carga="${id}" type="number" inputmode="decimal" step="0.5" value="${x.kg ?? ''}" placeholder="${u?.kg ?? 'kg'}"></label>` : ''}
       ${e.niveis ? `<label>Nível<select data-nivel="${id}">${e.niveis.map((n, i) => `<option value="${i}" ${i === x.nivel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-      <p class="dica">${dica(id)}</p>
-      ${linhaSeries(id, x, u?.series, e.faixa[0])}
-      <details><summary>Como fazer</summary><p>${e.como}</p></details></section>`;
+      <p class="dica">${dica(id, x)}</p>
+      ${linhaSeries(id, x, u?.series, fx[0])}
+      <details><summary>Como fazer</summary>${blocoComoFazer(id, e.nome, e.como)}</details></section>`;
   }).join('');
   return `
   <section class="card"><h2>${titulo} <small>começou ${new Date(s.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></h2>
@@ -274,7 +465,7 @@ function finalizarSessao() {
         db.barra.fase++;
         msgBarra = msgBarra || `🔓 Fase liberada: ${FASES_BARRA[db.barra.fase].nome}!`;
       }
-    } else reg.ex[id] = { series: feitas, nivel: x.nivel };
+    } else reg.ex[id] = { series: feitas, nivel: x.nivel, ...(x.kg ? { kg: +x.kg } : {}) };
   }
   if (!Object.keys(reg.ex).length && !reg.barra) {
     if (!confirm('Nenhuma série marcada. Descartar o treino?')) return;
@@ -347,13 +538,16 @@ function iniciarTimer(cfg) {
 }
 function trocarFase() {
   const f = tm.fases[tm.i];
-  if (f.t === 'trab') tm.trabFeito += Math.min(f.dur, (Date.now() - tm.faseIni) / 1000);
+  if (f.t === 'trab' || (f.t === 'desc' && tm.cfg.contaDesc)) tm.trabFeito += Math.min(f.dur, (Date.now() - tm.faseIni) / 1000);
   tm.i++;
   if (tm.i >= tm.fases.length) return terminarTimer();
   tm.faseIni = Date.now(); tm.ult = null; tm.combo = null;
   const n = tm.fases[tm.i];
   bip(n.t === 'trab' ? 1200 : 600, 0.5);
-  falar(n.t === 'trab' ? `Round ${n.r}. Vai!` : 'Descanso. Respira.');
+  const exR = r => tm.cfg.exs ? MOVS_CARDIO[tm.cfg.exs[(r - 1) % tm.cfg.exs.length]][0] : '';
+  if (tm.cfg.exs) falar(n.t === 'trab' ? `${exR(n.r)}. Vai!` : `Descanso. Próximo: ${exR(n.r + 1)}`);
+  else if (tm.cfg.tipo === 'bike') falar(n.t === 'trab' ? 'Forte! Acelera!' : 'Leve. Recupera.');
+  else falar(n.t === 'trab' ? `Round ${n.r}. Vai!` : 'Descanso. Respira.');
   tm.proxCombo = Date.now() + 1500;
   tickTimer();
 }
@@ -368,20 +562,28 @@ function tickTimer() {
   }
   const el = $('#timer');
   el.className = `tm-${f.t}`;
-  $('#tmFase').textContent = { prep: 'PREPARE-SE', trab: tm.cfg.tipo === 'boxe' ? 'BATE!' : 'PULA!', desc: 'DESCANSO' }[f.t];
+  $('#tmFase').textContent = { prep: 'PREPARE-SE', trab: { boxe: 'BATE!', corda: 'PULA!', bike: 'FORTE!', esteira: 'CAMINHA!' }[tm.cfg.tipo] || 'VAI!', desc: tm.cfg.tipo === 'bike' ? 'LEVE' : 'DESCANSO' }[f.t];
   $('#tmTempo').textContent = fmtTempo(sec);
   $('#tmRound').textContent = f.r ? `Round ${f.r} de ${tm.cfg.rounds}` : tm.cfg.nome || '';
-  $('#tmCombo').innerHTML = f.t === 'trab' && tm.combo ? `<b>${tm.combo.cod}</b><span>${tm.combo.txt}</span>` : f.t === 'desc' ? `<span>Próximo: round ${f.r + 1}</span>` : '';
+  let combo = '';
+  if (tm.cfg.exs) {
+    const r = f.t === 'trab' ? f.r : f.t === 'desc' ? f.r + 1 : 1, id = tm.cfg.exs[(r - 1) % tm.cfg.exs.length];
+    combo = `<div class="exanim">${animacao(id)}</div><span>${f.t === 'trab' ? '' : 'Próximo: '}${MOVS_CARDIO[id][0]}</span>`;
+  } else if (f.t === 'trab' && tm.combo) combo = `<b>${tm.combo.cod}</b><span>${tm.combo.txt}</span>`;
+  else if (f.t === 'trab' && tm.cfg.tipo === 'bike') combo = '<span>Pedale rápido, carga média-alta</span>';
+  else if (f.t === 'trab' && tm.cfg.tipo === 'esteira') combo = '<span>Inclinação 8–12%, 4,5–5,5 km/h, sem segurar no apoio</span>';
+  else if (f.t === 'desc') combo = tm.cfg.tipo === 'bike' ? '<span>Pedale leve para recuperar</span>' : `<span>Próximo: round ${f.r + 1}</span>`;
+  if (combo !== tm.comboHtml) { $('#tmCombo').innerHTML = combo; tm.comboHtml = combo; }
 }
 function terminarTimer() {
   clearInterval(tm.iv); soltarTela(); speechSynthesis?.cancel();
   const f = tm.fases[tm.i];
-  if (f && f.t === 'trab') tm.trabFeito += Math.min(f.dur, (Date.now() - tm.faseIni) / 1000);
+  if (f && (f.t === 'trab' || (f.t === 'desc' && tm.cfg.contaDesc))) tm.trabFeito += Math.min(f.dur, (Date.now() - tm.faseIni) / 1000);
   const min = Math.round(tm.trabFeito / 6) / 10;
   if (tm.trabFeito >= 60) {
     db.treinos.push({ data: hoje(), ts: Date.now(), tipo: tm.cfg.tipo, min, kcal: kcal(tm.cfg.tipo, min), rounds: tm.fases.slice(0, tm.i + 1).filter(x => x.t === 'trab').length });
     salvar(); bip(1400, 0.8); falar('Treino finalizado. Mandou bem!');
-    toast(`🏁 ${num(min)} min de ${tm.cfg.tipo} · ~${kcal(tm.cfg.tipo, min)} kcal`);
+    toast(`🏁 ${num(min)} min de ${NOMES_TIPO[tm.cfg.tipo] || tm.cfg.tipo} · ~${kcal(tm.cfg.tipo, min)} kcal`);
   } else toast('Treino curto demais, não foi salvo');
   tm = null; $('#timer').hidden = true; document.body.style.overflow = '';
   render();
@@ -390,11 +592,14 @@ function terminarTimer() {
 // ---------- ações ----------
 Object.assign(ACOES, {
   iniciarFicha: el => iniciarFicha(el.dataset.id),
+  localTreino: el => { db.perfil.localTreino = el.dataset.k; salvar(); render(); toast(`${LOCAIS_TREINO[el.dataset.k].ic} Treino: ${LOCAIS_TREINO[el.dataset.k].nome}`); },
+  objTreino: el => { db.perfil.objetivo = el.dataset.k; salvar(); render(); toast(`Foco: ${BASE_OBJ[el.dataset.k].nome}`); },
   iniciarPreset: el => iniciarTimer(PRESETS.find(p => p.id === el.dataset.id)),
   iniciarCustom: () => {
     const tipo = $('#tmTipo').value;
     const n = (id, a, b, d) => clamp(parseInt($(id).value) || d, a, b);
-    iniciarTimer({ tipo, nome: 'Meu timer', rounds: n('#tmRounds', 1, 30, 6), trab: n('#tmTrab', 10, 600, 60), desc: n('#tmDesc', 0, 300, 30), combos: tipo === 'boxe' });
+    const exs = tipo === 'circuito' ? CIRC_FORTE : tipo === 'circuitoLeve' ? CIRC_LEVE : undefined;
+    iniciarTimer({ tipo, nome: 'Meu timer', rounds: n('#tmRounds', 1, 30, 6), trab: n('#tmTrab', 10, 3600, 60), desc: n('#tmDesc', 0, 300, 30), combos: tipo === 'boxe', exs, contaDesc: tipo === 'bike' });
   },
   tmPausa: () => {
     if (!tm) return;
@@ -408,7 +613,7 @@ Object.assign(ACOES, {
     const inp = document.querySelector(`[data-serie="${id}:${i}"]`);
     if (s.ok) { s.ok = false; salvar(); render(); return; }
     s.v = inp.value || inp.placeholder; s.ok = true; salvar(); render();
-    if (x.series.some(v => !v.ok)) iniciarDescanso(id === 'barra' ? 90 : EXERCICIOS[id].desc);
+    if (x.series.some(v => !v.ok)) iniciarDescanso(id === 'barra' ? 90 : x.desc || EXERCICIOS[id].desc);
   },
   maisSerie: el => { db.sessao.ex[el.dataset.id].series.push({ v: '', ok: false }); salvar(); render(); },
   cancelarSessao: () => { if (confirm('Descartar este treino?')) { db.sessao = null; pararDescanso(); salvar(); render(); } },
@@ -428,6 +633,10 @@ document.addEventListener('change', e => {
   if (el.dataset.serie && db.sessao) {
     const [id, i] = el.dataset.serie.split(':');
     db.sessao.ex[id].series[+i].v = el.value; salvar();
+  }
+  if (el.dataset.carga && db.sessao) {
+    const v = parseFloat(String(el.value).replace(',', '.'));
+    db.sessao.ex[el.dataset.carga].kg = v > 0 ? v : ''; salvar();
   }
   if (el.dataset.nivel && db.sessao) {
     const id = el.dataset.nivel;

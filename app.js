@@ -30,7 +30,7 @@ function novo() {
       lembMounjaro: true, lembMounjaroHora: '09:00',
       lembProt: true,
       notasMedico: '',
-      halterKg: 10, halterConfirmado: false, voz: true,
+      halterKg: 10, halterConfirmado: false, voz: true, localTreino: 'casaBoxe',
       objetivo: 'perder', atividade: 1.375,
       mjModo: 'ui',   // 'ui' = unidades na seringa · 'mg' = caneta
       mjConc: null,   // concentração do frasco em mg/mL (rótulo)
