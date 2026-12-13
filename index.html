@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Evolui</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <h1 id="titulo">Hoje</h1>
+    <span id="subtitulo"></span>
+    <button class="engrenagem" data-ir="perfil" aria-label="Perfil e configurações">⚙️</button>
+  </header>
+
+  <main id="view"></main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div id="descanso" hidden>
+    <span id="descansoTxt">Descanso</span>
+    <button data-acao="pularDescanso">Pular</button>
+  </div>
+
+  <div id="timer" hidden>
+    <div id="tmFase"></div>
+    <div id="tmTempo"></div>
+    <div id="tmRound"></div>
+    <div id="tmCombo"></div>
+    <div class="tm-btns">
+      <button id="tmPausa" data-acao="tmPausa">⏸ Pausar</button>
+      <button data-acao="tmPular">⏭ Pular</button>
+      <button data-acao="tmParar">⏹ Encerrar</button>
+    </div>
+  </div>
+
+  <nav class="abas">
+    <button data-aba="hoje" class="ativa"><span>🏠</span>Hoje</button>
+    <button data-aba="comida"><span>🍽️</span>Comida</button>
+    <button data-aba="treino"><span>🏋️</span>Treino</button>
+    <button data-aba="mounjaro"><span>💉</span>Mounjaro</button>
+    <button data-aba="peso"><span>📏</span>Corpo</button>
+  </nav>
+
+  <script src="app.js"></script>
+  <script src="treino.js"></script>
+  <script src="avaliacao.js"></script>
+  <script src="alimentacao.js"></script>
+  <script src="resumo.js"></script>
+</body>
+</html>
