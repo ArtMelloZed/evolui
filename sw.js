@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para o celular baixar a nova.
-const VERSAO = 'evolui-v17';
-const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'movimentos.js', 'treino.js', 'avaliacao.js', 'taco.js', 'alimentacao.js', 'coach.js', 'resumo.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSAO = 'evolui-v18';
+const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'movimentos.js', 'treino.js', 'avaliacao.js', 'taco.js', 'alimentacao.js', 'coach.js', 'resumo.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'nuvem.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -16,6 +16,9 @@ self.addEventListener('activate', e => {
 // rede primeiro (pega atualização), cache se estiver offline
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // só cuida dos arquivos do app e do SDK do Firebase; login e banco (googleapis) passam direto
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin && u.hostname !== 'www.gstatic.com') return;
   e.respondWith(
     // sempre pergunta ao servidor se há versão nova (ignora o cache do navegador)
     (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request, { cache: 'no-cache' }))

@@ -61,7 +61,10 @@ function carregar() {
   return novo();
 }
 let db = carregar();
-function salvar() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('⚠️ Não consegui salvar no aparelho'); } }
+function salvar() {
+  if (typeof nuvemMudou === 'function') nuvemMudou(); // marca a hora e agenda envio p/ nuvem
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('⚠️ Não consegui salvar no aparelho'); }
+}
 function dia(d = hoje()) { return (db.dias[d] ??= { agua: 0, aguaTs: 0, prot: [], sint: {}, fibra: {} }); }
 
 // ---------- constantes ----------
@@ -385,6 +388,7 @@ function telaPerfil() {
   const notif = 'Notification' in window ? Notification.permission : 'indisponível';
   const notifTxt = { default: 'ainda não ativada', granted: 'ativada ✅', denied: 'bloqueada (libere nas configurações do navegador)' }[notif] || notif;
   return `
+  ${typeof cardConta === 'function' ? cardConta() : ''}
   ${typeof cardInstalar === 'function' ? cardInstalar('perfil') : ''}
   <section class="card">
     <h2>Seus dados</h2>
@@ -417,7 +421,7 @@ function telaPerfil() {
 
   <section class="card">
     <h2>💾 Backup</h2>
-    <p class="suave">Os dados ficam só neste aparelho. Exporte de vez em quando.</p>
+    <p class="suave">${typeof nuvem !== 'undefined' && nuvem.user ? 'Seus dados já estão na nuvem. Exportar guarda uma cópia extra em arquivo.' : 'Sem entrar na conta, os dados ficam só neste aparelho. Exporte de vez em quando.'}</p>
     <div class="linha">
       <button class="btn fantasma" data-acao="exportar">Exportar</button>
       <button class="btn fantasma" data-acao="importar">Importar</button>
@@ -505,7 +509,7 @@ const ACOES = {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   importar: () => $('#arqImport').click(),
-  apagarTudo: () => { if (confirm('Apagar TODOS os dados? Não dá para desfazer.')) { db = novo(); salvar(); render(); } },
+  apagarTudo: () => { if (confirm(typeof nuvem !== 'undefined' && nuvem.user ? 'Apagar TODOS os dados deste aparelho E da nuvem (todos os aparelhos)? Não dá para desfazer.' : 'Apagar TODOS os dados? Não dá para desfazer.')) { db = novo(); salvar(); render(); } },
 };
 
 document.addEventListener('click', e => {
@@ -528,7 +532,7 @@ document.addEventListener('change', e => {
     el.files[0].text().then(t => {
       const r = JSON.parse(t);
       if (r.v !== 1) throw new Error();
-      if (confirm('Substituir os dados atuais pelo backup?')) { localStorage.setItem(KEY, t); db = carregar(); render(); toast('Backup importado'); }
+      if (confirm('Substituir os dados atuais pelo backup?')) { localStorage.setItem(KEY, t); db = carregar(); salvar(); render(); toast('Backup importado'); }
     }).catch(() => toast('Arquivo inválido'));
   }
 });
