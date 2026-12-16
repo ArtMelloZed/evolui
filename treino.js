@@ -186,7 +186,14 @@ const PRESETS = [
   { id: 'bike2', tipo: 'bike', nome: '🚴 Bike intervalada +', rounds: 10, trab: 40, desc: 80, contaDesc: true },
   { id: 'esteira1', tipo: 'esteira', nome: '🚶 Esteira inclinada 25 min', rounds: 1, trab: 1500, desc: 0 },
   { id: 'esteira2', tipo: 'esteira', nome: '🚶 Esteira inclinada 40 min', rounds: 1, trab: 2400, desc: 0 },
+  { id: 'corda3', tipo: 'corda', nome: '🪢 Corda avançada', rounds: 12, trab: 90, desc: 30 },
+  { id: 'caminhada1', tipo: 'caminhada', nome: '🚶 Caminhada 30 min', rounds: 1, trab: 1800, desc: 0 },
+  { id: 'caminhada2', tipo: 'caminhada', nome: '🚶 Caminhada 45 min', rounds: 1, trab: 2700, desc: 0 },
 ];
+// todos os tipos de cardio que dá para escolher (independente do local)
+const TIPOS_CARDIO = ['corda', 'boxe', 'circuito', 'circuitoLeve', 'caminhada', 'bike', 'esteira'];
+const CARDIO_PULOS = ['corda', 'circuito'];
+const cardioEscolhido = pl => TIPOS_CARDIO.includes(db.perfil.cardioEscolha) ? db.perfil.cardioEscolha : pl.cardioTipos[0];
 const PRESETS_LOCAL = { casa: ['circuito', 'circuitoLeve'], casaBoxe: ['boxe', 'corda', 'circuito', 'circuitoLeve'], academia: ['bike', 'esteira'] };
 // Compendium of Physical Activities
 const MET = { boxe: 5.5, corda: 11, caminhada: 3.5, circuito: 8, circuitoLeve: 4.5, bike: 7, esteira: 5.5, outro: 5 };
@@ -231,7 +238,7 @@ function sugestaoHoje() {
   }
   const cardio = sem.filter(t => t.tipo !== 'forca');
   if (cardio.length < pl.cardio) {
-    const ult = cardio.at(-1)?.tipo, tipo = pl.cardioTipos.find(t => t !== ult) || pl.cardioTipos[0], id = presetDe(tipo);
+    const ult = cardio.at(-1)?.tipo, tipo = TIPOS_CARDIO.includes(db.perfil.cardioEscolha) ? db.perfil.cardioEscolha : (pl.cardioTipos.find(t => t !== ult) || pl.cardioTipos[0]), id = presetDe(tipo);
     return id ? { txt: `❤️ Dia de cardio: <b>${NOMES_TIPO[tipo]}</b> (${cardio.length}/${pl.cardio} na semana).`, acao: 'timer', id, btn: 'Começar' }
       : { txt: `❤️ Dia de cardio: <b>caminhada de 30 a 40 min</b> em ritmo que dê para conversar. Depois registre em “Registrar sem timer”.` };
   }
@@ -293,7 +300,7 @@ function cardBiblioteca(pl) {
   const grupos = {};
   for (const [id, e] of Object.entries(EXERCICIOS)) if (e.onde.includes(l)) (grupos[e.grupo] ??= []).push([id, e.nome, e.como]);
   if (casa) grupos['Barra fixa'] = [['barra', 'Barra fixa', 'Siga o “Programa da primeira barra” acima: cada fase prepara a próxima.']];
-  const cardio = pl.local === 'academia' ? [] : [...new Set([...(pl.local === 'casaBoxe' ? ['corda'] : []), ...(pl.leve ? CIRC_LEVE : CIRC_FORTE)])];
+  const cardio = [...new Set(['corda', ...(pl.local === 'academia' ? [] : (pl.leve ? CIRC_LEVE : CIRC_FORTE))])];
   if (cardio.length) grupos['Cardio e circuito'] = cardio.map(id => [id, MOVS_CARDIO[id][0], MOVS_CARDIO[id][1]]);
   if (pl.local === 'casaBoxe') grupos['Golpes de boxe'] = GOLPES_ANIM.map(([id, n, c]) => [id, n, c]);
   return `<section class="card"><h2>📚 Como fazer cada exercício <small>${LOCAIS_TREINO[pl.local].nome}</small></h2>
@@ -339,8 +346,9 @@ function telaTreino() {
   if (db.sessao) return telaSessao();
   const s = sugestaoHoje(), p = db.perfil, pl = planoTreino();
   const hist = treinosOrd().reverse().slice(0, 12);
-  const presets = PRESETS.filter(x => PRESETS_LOCAL[pl.local].includes(x.tipo));
-  const tiposTimer = [...new Set(presets.map(x => x.tipo))];
+  const cEsc = cardioEscolhido(pl);
+  const presets = PRESETS.filter(x => x.tipo === cEsc);
+  const tiposTimer = TIPOS_CARDIO;
   return `
   <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>
     ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>
@@ -362,8 +370,10 @@ function telaTreino() {
   ${emCasa() ? cardBarraPrograma() : ''}
 
   <section class="card"><h2>⏱️ Cardio com timer</h2>
-    <div class="grade2">${presets.map(x => `<button class="btn fantasma ${pl.cardioTipos.includes(x.tipo) ? '' : 'apagado'}" data-acao="iniciarPreset" data-id="${x.id}"><b>${x.nome}</b><br><span class="suave">${x.rounds > 1 ? `${x.rounds}× ${fmtTempo(x.trab)} / ${fmtTempo(x.desc)}` : `${Math.round(x.trab / 60)} min`}</span></button>`).join('')}</div>
-    ${pl.leve ? '<p class="suave">Os apagados têm pulos: prefira os outros por enquanto.</p>' : ''}
+    <p class="suave" style="margin:0 0 6px">Qual cardio você quer fazer?</p>
+    <div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${TIPOS_CARDIO.map(t => `<button class="btn ${t === cEsc ? '' : 'fantasma'}" style="padding:6px 10px;width:auto" data-acao="escolherCardio" data-k="${t}">${NOMES_TIPO[t]}</button>`).join('')}</div>
+    <div class="grade2">${presets.map(x => `<button class="btn fantasma" data-acao="iniciarPreset" data-id="${x.id}"><b>${x.nome}</b><br><span class="suave">${x.rounds > 1 ? `${x.rounds}× ${fmtTempo(x.trab)} / ${fmtTempo(x.desc)}` : `${Math.round(x.trab / 60)} min`}</span></button>`).join('')}</div>
+    ${pl.leve && CARDIO_PULOS.includes(cEsc) ? '<p class="suave">⚠️ Esse tem pulos: pelo seu plano atual, vá com calma (pulos baixos) ou prefira caminhada/circuito sem pulos.</p>' : ''}
     <details style="margin-top:10px"><summary>Montar o meu</summary>
       <div class="grade2" style="margin-top:8px">
         <label>Tipo<select id="tmTipo">${tiposTimer.map(t => `<option value="${t}">${NOMES_TIPO[t]}</option>`).join('')}</select></label>
@@ -562,7 +572,7 @@ function tickTimer() {
   }
   const el = $('#timer');
   el.className = `tm-${f.t}`;
-  $('#tmFase').textContent = { prep: 'PREPARE-SE', trab: { boxe: 'BATE!', corda: 'PULA!', bike: 'FORTE!', esteira: 'CAMINHA!' }[tm.cfg.tipo] || 'VAI!', desc: tm.cfg.tipo === 'bike' ? 'LEVE' : 'DESCANSO' }[f.t];
+  $('#tmFase').textContent = { prep: 'PREPARE-SE', trab: { boxe: 'BATE!', corda: 'PULA!', bike: 'FORTE!', esteira: 'CAMINHA!', caminhada: 'CAMINHA!' }[tm.cfg.tipo] || 'VAI!', desc: tm.cfg.tipo === 'bike' ? 'LEVE' : 'DESCANSO' }[f.t];
   $('#tmTempo').textContent = fmtTempo(sec);
   $('#tmRound').textContent = f.r ? `Round ${f.r} de ${tm.cfg.rounds}` : tm.cfg.nome || '';
   let combo = '';
@@ -592,6 +602,7 @@ function terminarTimer() {
 // ---------- ações ----------
 Object.assign(ACOES, {
   iniciarFicha: el => iniciarFicha(el.dataset.id),
+  escolherCardio: el => { db.perfil.cardioEscolha = el.dataset.k; salvar(); render(); toast(`Cardio: ${NOMES_TIPO[el.dataset.k]}`); },
   localTreino: el => { db.perfil.localTreino = el.dataset.k; salvar(); render(); toast(`${LOCAIS_TREINO[el.dataset.k].ic} Treino: ${LOCAIS_TREINO[el.dataset.k].nome}`); },
   objTreino: el => { db.perfil.objetivo = el.dataset.k; salvar(); render(); toast(`Foco: ${BASE_OBJ[el.dataset.k].nome}`); },
   iniciarPreset: el => iniciarTimer(PRESETS.find(p => p.id === el.dataset.id)),
