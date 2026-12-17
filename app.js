@@ -67,6 +67,22 @@ function salvar() {
 }
 function dia(d = hoje()) { return (db.dias[d] ??= { agua: 0, aguaTs: 0, prot: [], sint: {}, fibra: {} }); }
 
+// ---------- dia selecionado (lançar comida/água de dias anteriores) ----------
+let diaSel = null; // null = hoje (vira sozinho à meia-noite)
+const dSel = () => (diaSel && diaSel < hoje() ? diaSel : hoje());
+const ehHoje = () => dSel() === hoje();
+const nomeDia = d => { const n = diffDias(d, hoje()); return n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : n === 2 ? 'Anteontem' : fmtDataLonga(d).replace(/^./, c => c.toUpperCase()); };
+function navDia() {
+  const d = dSel(), h = ehHoje();
+  return `<div class="navdia ${h ? '' : 'passado'}">
+    <button data-acao="diaMudar" data-n="-1" aria-label="dia anterior">◀</button>
+    <label class="navdia-data"><b>${nomeDia(d)}</b>${h ? '' : `<small>${fmtData(d)}</small>`}
+      <input type="date" id="diaPick" max="${hoje()}" value="${d}" aria-label="escolher dia"></label>
+    <button data-acao="diaMudar" data-n="1" aria-label="próximo dia" ${h ? 'disabled' : ''}>▶</button>
+  </div>
+  ${h ? '' : `<div class="alerta aviso">✏️ Você está lançando dados de <b>${fmtDataLonga(d)}</b>. <a href="#" data-acao="diaHoje">Voltar para hoje</a></div>`}`;
+}
+
 // ---------- constantes ----------
 const DOSES = [2.5, 5, 7.5, 10, 12.5, 15];
 const LOCAIS = ['Barriga esq.', 'Coxa esq.', 'Barriga dir.', 'Coxa dir.', 'Braço esq.', 'Braço dir.'];
@@ -174,17 +190,18 @@ function barra(v, meta, cor) {
 
 // ---------- telas ----------
 function telaHoje() {
-  const d = dia(), mp = metaProt(), ma = metaAgua(), pd = protDia();
+  const ds = dSel(), h = ehHoje(), d = dia(ds), mp = metaProt(), ma = metaAgua(), pd = protDia(ds);
   const prox = proximaDose();
   let mj;
   if (!prox) mj = `<p class="suave">Nenhuma aplicação registrada ainda.</p><button class="btn" data-ir="mounjaro">Registrar aplicação</button>`;
   else if (prox.faltam > 0) mj = `<p>Próxima: <b>${fmtDataLonga(prox.data)}</b> (em ${prox.faltam} dia${prox.faltam > 1 ? 's' : ''})</p><p class="suave">Última: ${fmtDose(ultimaDose())} em ${fmtData(ultimaDose().data)} · ${esc(ultimaDose().local)}</p>`;
   else mj = `<p><b>${prox.faltam === 0 ? 'Hoje é dia de aplicar!' : 'Aplicação atrasada'}</b> · local sugerido: <b>${localSugerido()}</b></p><button class="btn" data-acao="tomeiHoje">✅ Tomei hoje (${fmtDose(ultimaDose())})</button>`;
 
-  const pesoHoje = db.pesos.find(p => p.data === hoje());
+  const pesoHoje = db.pesos.find(p => p.data === ds);
 
   return `
-  ${typeof cardInstalar === 'function' ? cardInstalar('hoje') : ''}
+  ${navDia()}
+  ${h ? `${typeof cardInstalar === 'function' ? cardInstalar('hoje') : ''}
   ${alertas().map(([t, m]) => `<div class="alerta ${t}">${m}</div>`).join('')}
 
   <section class="card">
@@ -193,11 +210,12 @@ function telaHoje() {
 
   ${typeof cardTreinoHoje === 'function' ? cardTreinoHoje() : ''}
 
-  ${typeof cardResumoSemana === 'function' ? cardResumoSemana() : ''}
+  ${typeof cardResumoSemana === 'function' ? cardResumoSemana() : ''}` : ''}
+  ${typeof cardMeusDias === 'function' ? cardMeusDias() : ''}
 
   <section class="card">
     <h2>🍗 Proteína <small>meta ${mp} g</small></h2>
-    ${typeof metasDieta === 'function' ? `<p class="suave">Calorias hoje: <b>${Math.round(totaisDia().kcal)}</b> de ${metasDieta().kcal} kcal · <a href="#" data-ir="comida">ver refeições →</a></p>` : ''}
+    ${typeof metasDieta === 'function' ? `<p class="suave">Calorias ${h ? 'hoje' : 'no dia'}: <b>${Math.round(totaisDia(ds).kcal)}</b> de ${metasDieta().kcal} kcal · <a href="#" data-ir="comida">ver refeições →</a></p>` : ''}
     <div class="num">${pd} <small>/ ${mp} g</small></div>
     ${barra(pd, mp, 'var(--verde)')}
     <div class="chips" style="margin-top:8px">
@@ -224,12 +242,12 @@ function telaHoje() {
   </section>
 
   <section class="card">
-    <h2>🥦 Fibras hoje <small>ajuda o intestino</small></h2>
+    <h2>🥦 Fibras ${h ? 'hoje' : 'do dia'} <small>ajuda o intestino</small></h2>
     <div class="chips">${FIBRAS.map(([k, n]) => `<button class="chip ${d.fibra[k] ? 'on' : ''}" data-acao="fibra" data-k="${k}">${n}</button>`).join('')}</div>
   </section>
 
   <section class="card">
-    <h2>🩺 Como estou hoje <small>0 = nada · 5 = muito</small></h2>
+    <h2>🩺 ${h ? 'Como estou hoje' : 'Como eu estava'} <small>0 = nada · 5 = muito</small></h2>
     ${SINTOMAS.map(([k, n]) => `<div class="escala"><span>${n}</span>${[0, 1, 2, 3, 4, 5].map(v => {
       const on = (d.sint[k] ?? -1) === v;
       return `<button class="${on ? 'on' : ''}" style="${on ? `background:${CORES_ESCALA[v]}` : ''}" data-acao="sint" data-k="${k}" data-v="${v}">${v}</button>`;
@@ -237,8 +255,8 @@ function telaHoje() {
   </section>
 
   <section class="card">
-    <h2>⚖️ Peso de hoje</h2>
-    ${pesoHoje ? `<p>Registrado: <b>${num(pesoHoje.kg)} kg</b></p>` : `
+    <h2>⚖️ Peso ${h ? 'de hoje' : 'do dia'}</h2>
+    ${pesoHoje ? `<p>Registrado: <b>${num(pesoHoje.kg)} kg</b> <button class="chip" data-acao="delPeso" data-data="${ds}">apagar</button></p>` : `
     <div class="linha">
       <input id="pesoHoje" type="number" inputmode="decimal" step="0.1" placeholder="kg (em jejum)">
       <button class="btn fixo" data-acao="pesoHoje">Salvar</button>
@@ -444,11 +462,12 @@ const TELAS = {
 function render() {
   const [titulo, fn] = TELAS[aba];
   $('#titulo').textContent = titulo;
-  $('#subtitulo').textContent = aba === 'hoje' ? fmtDataLonga(hoje()) : '';
+  $('#subtitulo').textContent = aba === 'hoje' || aba === 'comida' ? fmtDataLonga(dSel()) : '';
   $('#view').innerHTML = fn();
   document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
   const fab = $('#fabCoach'); if (fab) fab.hidden = !TELAS.coach || aba === 'coach';
 }
+function refAbertaReset() { if (typeof refAberta !== 'undefined') { refAberta = null; alimSel = null; } }
 function irPara(a) { aba = a; render(); window.scrollTo(0, 0); }
 
 // ---------- ações ----------
@@ -463,17 +482,20 @@ function salvarPeso(data, kg) {
 }
 
 const ACOES = {
-  addAlim: el => { const [n, g] = ALIMENTOS[+el.dataset.i]; dia().prot.push({ nome: n, g }); salvar(); toast(`+${g} g de proteína`); render(); },
+  addAlim: el => { const [n, g] = ALIMENTOS[+el.dataset.i]; dia(dSel()).prot.push({ nome: n, g }); salvar(); toast(`+${g} g de proteína`); render(); },
   addProt: () => {
     const nome = $('#protNome').value.trim() || 'Outro', g = parseFloat($('#protG').value.replace(',', '.'));
     if (!(g > 0 && g < 200)) return toast('Informe os gramas de proteína');
-    dia().prot.push({ nome, g }); salvar(); render();
+    dia(dSel()).prot.push({ nome, g }); salvar(); render();
   },
-  delProt: el => { dia().prot.splice(+el.dataset.i, 1); salvar(); render(); },
-  agua: el => { const d = dia(); d.agua = Math.max(0, d.agua + +el.dataset.ml); if (+el.dataset.ml > 0) d.aguaTs = Date.now(); salvar(); render(); },
-  fibra: el => { const d = dia(), k = el.dataset.k; d.fibra[k] = !d.fibra[k]; salvar(); render(); },
-  sint: el => { const d = dia(), k = el.dataset.k, v = +el.dataset.v; if (d.sint[k] === v) delete d.sint[k]; else d.sint[k] = v; salvar(); render(); },
-  pesoHoje: () => salvarPeso(hoje(), $('#pesoHoje').value),
+  delProt: el => { dia(dSel()).prot.splice(+el.dataset.i, 1); salvar(); render(); },
+  agua: el => { const d = dia(dSel()); d.agua = Math.max(0, d.agua + +el.dataset.ml); if (+el.dataset.ml > 0 && ehHoje()) d.aguaTs = Date.now(); salvar(); render(); },
+  fibra: el => { const d = dia(dSel()), k = el.dataset.k; d.fibra[k] = !d.fibra[k]; salvar(); render(); },
+  sint: el => { const d = dia(dSel()), k = el.dataset.k, v = +el.dataset.v; if (d.sint[k] === v) delete d.sint[k]; else d.sint[k] = v; salvar(); render(); },
+  pesoHoje: () => salvarPeso(dSel(), $('#pesoHoje').value),
+  diaMudar: el => { const n = addDias(dSel(), +el.dataset.n); diaSel = n >= hoje() ? null : n; refAbertaReset(); render(); },
+  diaHoje: () => { diaSel = null; refAbertaReset(); render(); window.scrollTo(0, 0); },
+  diaAbrir: el => { diaSel = el.dataset.d >= hoje() ? null : el.dataset.d; refAbertaReset(); irPara('hoje'); },
   salvarPeso: () => salvarPeso($('#pData').value || hoje(), $('#pKg').value),
   delPeso: el => { if (!confirm('Apagar esta pesagem?')) return; db.pesos = db.pesos.filter(p => p.data !== el.dataset.data); salvar(); render(); },
   tomeiHoje: () => {
@@ -520,6 +542,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'diaPick' && el.value) { diaSel = el.value >= hoje() ? null : el.value; refAbertaReset(); render(); return; }
   if (el.dataset.campo) {
     const k = el.dataset.campo, numericos = ['idade', 'altura', 'pesoMeta', 'protGkg', 'lembAguaHoras', 'halterKg', 'mjConc', 'mjSeringa', 'atividade'];
     let v = el.value;

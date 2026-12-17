@@ -235,6 +235,7 @@ function telaCoach() {
   const msgs = msgsCoach();
   if (msgs.length !== coachVistos || coachEsperando) { coachVistos = msgs.length; setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30); }
   return `
+  ${ehHoje() ? '' : `<div class="alerta aviso">✏️ O que você confirmar aqui entra em <b>${fmtDataLonga(dSel())}</b>. <a href="#" data-acao="diaHoje">Usar hoje</a></div>`}
   <section class="chat">
     ${msgs.length ? msgs.map(bolha).join('') : `<div class="bolha ia">Oi${db.perfil.nome ? `, ${esc(db.perfil.nome.split(' ')[0])}` : ''}! 👋 Me conte o que você comeu (ou mande foto do prato) que eu calculo e você confirma. Também posso tirar dúvidas de dieta e treino.</div>
       <div class="chips">${SUGESTOES.map(s => `<button class="chip" data-acao="coachSug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
@@ -303,13 +304,13 @@ Object.assign(ACOES, {
   },
   coachAdd: el => {
     const m = msgsCoach()[+el.dataset.m]; if (!m || m.salvo || !m.itens.length) return;
-    const d = dia(); d.ref ??= {};
+    const d = dia(dSel()); d.ref ??= {};
     let kc = 0, pr = 0;
     for (const it of m.itens) {
       const t = totalItem(it); kc += t.kcal; pr += t.p;
       (d.ref[m.ref] ??= []).push({ id: it.id || `ia:${it.nome}`, nome: it.nome, desc: `${it.porcao ? it.porcao + ' · ' : ''}${it.gr} g`, ...t, tags: it.tags || [] });
     }
-    m.salvo = true; m.salvoEm = hoje();
+    m.salvo = true; m.salvoEm = dSel();
     salvar(); render(); toast(`+${Math.round(kc)} kcal · ${num(pr)} g prot em ${NOME_REF[m.ref].replace(/^\S+\s/, '')}`);
   },
 });

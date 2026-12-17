@@ -206,8 +206,8 @@ function anel(v, meta, cor, rotulo, un = 'g') {
     <b>${num(v, 0)}</b><span>${rotulo}<br>${num(meta, 0)} ${un}</span></div>`;
 }
 
-function cardResumoDieta() {
-  const m = metasDieta(), t = totaisDia();
+function cardResumoDieta(ds = dSel()) {
+  const m = metasDieta(), t = totaisDia(ds);
   return `<section class="card"><h2>🍽️ Calorias <small>meta ${m.kcal} kcal</small></h2>
     <div class="num">${Math.round(t.kcal)} <small>/ ${m.kcal} kcal</small></div>
     ${barra(t.kcal, m.kcal, t.kcal > m.kcal * 1.1 ? 'var(--laranja)' : 'var(--verde)')}
@@ -233,12 +233,13 @@ function dicasDieta() {
 }
 
 function telaComida() {
-  const d = dia(), t = totaisDia(), m = metasDieta(), p = db.perfil;
+  const ds = dSel(), h = ehHoje(), d = dia(ds), t = totaisDia(ds), m = metasDieta(), p = db.perfil;
   d.ref ??= {};
-  const ontem = db.dias[addDias(hoje(), -1)]?.ref || {};
+  const ontem = db.dias[addDias(ds, -1)]?.ref || {};
   return `
-  ${cardResumoDieta()}
-  ${dicasDieta()}
+  ${navDia()}
+  ${cardResumoDieta(ds)}
+  ${h ? dicasDieta() : ''}
   ${TELAS.coach ? `<section class="card"><h2>🤖 Contar o que comi</h2><p class="suave">Escreva do seu jeito ou mande foto do prato: o Coach separa os alimentos, calcula pela tabela TACO e você confirma.</p><button class="btn" data-ir="coach">Falar com o Coach</button></section>` : ''}
 
   ${REFEICOES.map(([k, nome]) => {
@@ -252,13 +253,13 @@ function telaComida() {
           <button class="btn fantasma" data-acao="alFechar">Fechar</button>`}
         </div>`
         : `<div class="chips" style="margin-top:8px"><button class="chip" data-acao="alAbrir" data-r="${k}">+ Adicionar</button>
-          ${(ontem[k] || []).length && !itens.length ? `<button class="chip" data-acao="alCopiar" data-r="${k}">↺ Repetir de ontem</button>` : ''}</div>`}
+          ${(ontem[k] || []).length && !itens.length ? `<button class="chip" data-acao="alCopiar" data-r="${k}">↺ Repetir ${h ? 'de ontem' : 'do dia anterior'}</button>` : ''}</div>`}
     </section>`;
   }).join('')}
 
-  <section class="card"><h2>🧩 Nutrientes de hoje</h2>
+  <section class="card"><h2>🧩 Nutrientes ${h ? 'de hoje' : 'do dia'}</h2>
     <div class="chips">${Object.entries(NUTRIENTES).map(([k, [n]]) => `<span class="chip ${t.tags.has(k) ? 'on' : ''}">${t.tags.has(k) ? '✅' : '⬜'} ${n}</span>`).join('')}</div>
-    ${Object.entries(NUTRIENTES).filter(([k]) => !t.tags.has(k)).length ? `<details style="margin-top:8px"><summary>Onde encontrar o que falta</summary><ul>${Object.entries(NUTRIENTES).filter(([k]) => !t.tags.has(k)).map(([, [n, f]]) => `<li><b>${n}:</b> ${f}</li>`).join('')}</ul></details>` : '<p class="suave">Todos os grupos cobertos hoje. 👏</p>'}
+    ${Object.entries(NUTRIENTES).filter(([k]) => !t.tags.has(k)).length ? `<details style="margin-top:8px"><summary>Onde encontrar o que falta</summary><ul>${Object.entries(NUTRIENTES).filter(([k]) => !t.tags.has(k)).map(([, [n, f]]) => `<li><b>${n}:</b> ${f}</li>`).join('')}</ul></details>` : `<p class="suave">Todos os grupos cobertos ${h ? 'hoje' : 'no dia'}. 👏</p>`}
     <p class="suave">Marca ✅ quando você comeu pelo menos uma boa fonte do nutriente. Não substitui exame de sangue: peça para o médico checar B12, ferro e vitamina D de tempos em tempos.</p>
   </section>
 
@@ -304,16 +305,16 @@ Object.assign(ACOES, {
     const a = alimPorId(alimSel), qtd = parseFloat($('#alQtd').value.replace(',', '.'));
     if (!(qtd > 0)) return toast('Informe a quantidade');
     const [pn, pg] = a.por[porSel], g = qtd * pg, f = g / 100;
-    const d = dia(); d.ref ??= {};
+    const d = dia(dSel()); d.ref ??= {};
     (d.ref[refAberta] ??= []).push({
       id: a.id, nome: a.nome, g, desc: pg === 1 ? `${num(g, 0)} g` : qtd === 1 ? `1 ${pn}` : `${num(qtd)}× ${pn}`,
       kcal: a.kcal * f, p: a.p * f, c: a.c * f, g: a.g * f, fi: a.fi * f, tags: a.tags,
     });
     alimSel = null; buscaTxt = ''; salvar(); render(); toast(`+${Math.round(a.kcal * f)} kcal · ${num(a.p * f)} g prot`);
   },
-  alDel: el => { dia().ref[el.dataset.r].splice(+el.dataset.i, 1); salvar(); render(); },
+  alDel: el => { dia(dSel()).ref[el.dataset.r].splice(+el.dataset.i, 1); salvar(); render(); },
   alCopiar: el => {
-    const k = el.dataset.r, src = db.dias[addDias(hoje(), -1)]?.ref?.[k] || [], d = dia();
+    const k = el.dataset.r, src = db.dias[addDias(dSel(), -1)]?.ref?.[k] || [], d = dia(dSel());
     d.ref ??= {}; d.ref[k] = JSON.parse(JSON.stringify(src)); salvar(); render(); toast('Refeição repetida');
   },
   alCadastrar: () => {
