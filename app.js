@@ -103,7 +103,20 @@ const ALIMENTOS = [
 const pesosOrd = () => [...db.pesos].sort((a, b) => a.data.localeCompare(b.data));
 const pesoAtual = () => { const p = pesosOrd(); return p.length ? p[p.length - 1].kg : null; };
 const pesoRef = () => db.perfil.pesoMeta || pesoAtual();
-const metaProt = () => { const r = pesoRef(); return r ? Math.round(r * db.perfil.protGkg) : 100; };
+// perder rápido: proteína mínima de 1,6 g/kg para segurar o músculo
+const protGkgEf = () => db.perfil.objetivo === 'perderRapido' ? Math.max(db.perfil.protGkg, 1.6) : db.perfil.protGkg;
+const metaProt = () => { const r = pesoRef(); return r ? Math.round(r * protGkgEf()) : 100; };
+// freio do "perder rápido": perdendo mais de 1,2% do peso por semana ou perdendo muito músculo
+function freioRapido() {
+  if (db.perfil.objetivo !== 'perderRapido') return '';
+  const r = ritmoSemanal(), pa = pesoAtual();
+  if (r && pa && -r.kg > pa * 0.012) return `está perdendo ${num(-r.kg)} kg/semana (${num(-r.kg / pa * 100)}% do peso), acima do limite seguro de ~1%.`;
+  if (typeof avalsOrd === 'function' && avalsOrd().length >= 2) {
+    const L = avalsOrd(), a = calcular(L.at(-2)), b = calcular(L.at(-1)), dp = L.at(-1).peso - L.at(-2).peso;
+    if (a.mm != null && b.mm != null && dp < -1 && (a.mm - b.mm) / -dp > 0.3) return `${num(a.mm - b.mm)} kg dos ${num(-dp)} kg perdidos foram massa magra.`;
+  }
+  return '';
+}
 const metaAgua = () => { const p = pesoAtual(); return p ? clamp(Math.round(p * db.perfil.aguaMlKg / 50) * 50, 2000, 4000) : 2500; };
 // soma atalhos de proteína + comida registrada nas refeições (alimentacao.js)
 const protDia = (d = hoje()) => Math.round(typeof totaisDia === 'function'
@@ -423,7 +436,7 @@ function telaPerfil() {
       <label>Peso meta (kg)<input data-campo="pesoMeta" type="number" inputmode="decimal" step="0.1" value="${p.pesoMeta ?? ''}"></label>
       <label>Proteína (g por kg)<input data-campo="protGkg" type="number" inputmode="decimal" step="0.1" min="1" max="2.2" value="${p.protGkg}"></label>
     </div>
-    <p class="suave">Meta de proteína = ${num(p.protGkg)} g × ${p.pesoMeta ? 'peso meta' : 'peso atual'} = <b>${metaProt()} g/dia</b>. Com Mounjaro, a faixa de 1,2 a 1,6 g/kg ajuda a preservar músculo. Ajuste com seu nutricionista.</p>
+    <p class="suave">Meta de proteína = ${num(protGkgEf())} g${protGkgEf() !== p.protGkg ? ' (mínimo do Perder rápido)' : ''} × ${p.pesoMeta ? 'peso meta' : 'peso atual'} = <b>${metaProt()} g/dia</b>. Com Mounjaro, a faixa de 1,2 a 1,6 g/kg ajuda a preservar músculo. Ajuste com seu nutricionista.</p>
   </section>
 
   <section class="card">

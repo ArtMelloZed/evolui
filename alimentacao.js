@@ -125,7 +125,7 @@ const NUTRIENTES = {
   c: ['Vitamina C', 'laranja, kiwi, morango, mamão, brócolis'],
 };
 const ATIVIDADE = [[1.2, 'Sedentário'], [1.375, 'Leve (1 a 3 treinos/semana)'], [1.55, 'Moderado (3 a 5 treinos/semana)'], [1.725, 'Intenso (6 ou mais)']];
-const OBJETIVO = [['perder', 'Perder gordura', 0.8], ['manter', 'Manter', 1], ['ganhar', 'Ganhar massa', 1.1]];
+const OBJETIVO = [['perder', 'Perder gordura', 0.8], ['perderRapido', 'Perder rápido', 0.7], ['manter', 'Manter', 1], ['ganhar', 'Ganhar massa', 1.1]];
 
 const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const alimPorId = id => ALIM[id] || (db.alimCustom || []).find(a => a.id === id);
@@ -141,7 +141,8 @@ function metasDieta() {
   const get = tmb * (p.atividade || 1.375);
   const obj = OBJETIVO.find(o => o[0] === (p.objetivo || 'perder'));
   const piso = Math.max(p.sexo === 'F' ? 1200 : 1500, Math.round(tmb / 50) * 50);
-  const kcal = Math.max(piso, Math.round(get * obj[2] / 50) * 50);
+  const fator = obj[0] === 'perderRapido' && freioRapido() ? 0.8 : obj[2]; // freio automático volta ao déficit normal
+  const kcal = Math.max(piso, Math.round(get * fator / 50) * 50);
   const prot = metaProt(), gord = Math.round(kcal * 0.28 / 9);
   const carb = Math.max(80, Math.round((kcal - prot * 4 - gord * 9) / 4));
   return { tmb: Math.round(tmb), get: Math.round(get), kcal, piso, prot, gord, carb, fibra: p.sexo === 'F' ? 25 : 30, katch: !!mm };

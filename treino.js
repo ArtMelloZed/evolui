@@ -64,6 +64,10 @@ const EXERCICIOS = {
     como: 'Segure o halter com as duas mãos atrás da cabeça, cotovelos apontando para cima. Estique os braços sem abrir os cotovelos.' },
   tricepsPulley: { nome: 'Tríceps no pulley', grupo: 'Braços', onde: 'a', carga: true, iso: true, faixa: [10, 15], series: 3, desc: 60,
     como: 'De frente para o cabo, cotovelos colados na lateral do corpo. Empurre a barra (ou corda) para baixo até esticar os braços e volte só até 90°, sem mexer os cotovelos.' },
+  remadaCurvada: { nome: 'Remada curvada com halter', grupo: 'Costas', onde: 'c', halter: true, faixa: [10, 15], series: 3, desc: 75,
+    como: 'Substitui a barra fixa. Em pé, joelhos levemente dobrados, incline o tronco para frente com a coluna reta. Segure o halter com as duas mãos e puxe até a barriga, juntando as escápulas. Desça devagar.' },
+  superman: { nome: 'Superman (costas no chão)', grupo: 'Costas', onde: 'c', iso: true, faixa: [10, 15], series: 3, desc: 45,
+    como: 'Deitado de barriga para baixo, braços esticados à frente. Tire braços, peito e pernas do chão ao mesmo tempo, segure 2 s e desça devagar. Fortalece costas e lombar, sem precisar de barra.' },
   prancha: { nome: 'Prancha', grupo: 'Abdômen', onde: 'ca', seg: true, faixa: [20, 60], series: 3, desc: 60,
     como: 'Antebraços no chão, corpo reto da cabeça ao calcanhar. Contraia abdômen e glúteo; não deixe o quadril cair.' },
   abdominal: { nome: 'Abdominal supra', grupo: 'Abdômen', onde: 'ca', iso: true, faixa: [12, 20], series: 3, desc: 45,
@@ -101,6 +105,7 @@ const TROCA_LEVE = { avanco: 'sentaLevanta', agachBarra: 'legpress' };
 // ---------- plano: molda o treino pelo objetivo, peso e avaliação ----------
 const BASE_OBJ = {
   perder: { nome: 'Perder gordura', series: 3, faixa: [12, 15], desc: 60, forca: 3, cardio: 3 },
+  perderRapido: { nome: 'Perder rápido', series: 3, faixa: [10, 15], desc: 45, forca: 3, cardio: 4 },
   manter: { nome: 'Manter', series: 3, faixa: [8, 12], desc: 90, forca: 3, cardio: 2 },
   ganhar: { nome: 'Ganhar massa', series: 4, faixa: [6, 10], desc: 120, forca: 4, cardio: 1 },
 };
@@ -116,7 +121,7 @@ function planoTreino() {
     pl.leve = true;
     pl.motivos.push(`🦵 ${pct != null ? `${num(pct)}% de gordura` : `IMC ${num(imc)}`}: cardio de <b>baixo impacto</b> (sem pulos) e trocas que poupam os joelhos. Quando baixar de ${pct != null ? `${altoPct}%` : 'IMC 35'}, os pulos voltam.`);
   }
-  if (obj === 'perder' && pct != null && pct <= baixoPct)
+  if (obj.startsWith('perder') && pct != null && pct <= baixoPct)
     pl.motivos.push(`✅ ${num(pct)}% de gordura já é bem baixo. Pense em mudar o foco para <b>Manter</b> ou <b>Ganhar massa</b>.`);
   if (avs.length >= 2) {
     const ca = calcular(avs.at(-2)), dp = ult.peso - avs.at(-2).peso;
@@ -129,15 +134,48 @@ function planoTreino() {
   }
   const r = ritmoSemanal();
   if (r && peso && obj === 'ganhar' && r.kg < 0) pl.motivos.push(`⚠️ Foco em ganhar massa, mas o peso está caindo (${num(r.kg)} kg/semana). Com o Mounjaro isso é esperado: priorize proteína e não falte nos treinos de força.`);
-  if (r && peso && r.kg < -peso * 0.01) {
+  if (r && peso && r.kg < -peso * (obj === 'perderRapido' ? 0.012 : 0.01)) {
     pl.cardio = Math.min(pl.cardio, 2);
     if (obj !== 'ganhar') pl.motivos.push(`⚡ Está perdendo rápido (${num(r.kg)} kg/semana, mais de 1% do peso): força em primeiro lugar e cardio moderado, para o que sai ser gordura.`);
   }
   if (p.pesoMeta && peso) {
-    if (obj === 'perder' && peso <= p.pesoMeta + 0.5) pl.motivos.push('🏆 Você chegou no peso meta! Que tal mudar o foco para <b>Manter</b>?');
-    else if (obj === 'perder') pl.motivos.push(`🎯 Faltam <b>${num(peso - p.pesoMeta)} kg</b> para a meta de ${num(p.pesoMeta)} kg.`);
+    if (obj.startsWith('perder') && peso <= p.pesoMeta + 0.5) pl.motivos.push('🏆 Você chegou no peso meta! Que tal mudar o foco para <b>Manter</b>?');
+    else if (obj.startsWith('perder')) pl.motivos.push(`🎯 Faltam <b>${num(peso - p.pesoMeta)} kg</b> para a meta de ${num(p.pesoMeta)} kg.`);
     else if (obj === 'ganhar' && peso < p.pesoMeta) pl.motivos.push(`🎯 Faltam <b>${num(p.pesoMeta - peso)} kg</b> para a meta. Coma com superávit leve e progrida as cargas.`);
   }
+  // pouca massa magra (índice de massa magra = massa magra ÷ altura²)
+  if (cu?.mm && p.altura) {
+    const imm = cu.mm / (p.altura / 100) ** 2, lim = p.sexo === 'F' ? 14.5 : 17.5;
+    pl.imm = imm;
+    if (imm < lim) {
+      pl.massaBaixa = true; pl.forca = Math.max(pl.forca, 3); pl.series = Math.max(pl.series, 3);
+      if (obj !== 'ganhar') pl.faixa = [8, 12];
+      pl.motivos.push(`🦴 Pouca massa magra para a sua altura (índice ${num(imm)}; bom é acima de ${num(lim)}): a força vem antes do cardio e as repetições ficam em <b>8 a 12</b>, mais pesadas, para construir músculo enquanto perde gordura.`);
+    }
+  }
+  // onde está a maior parte da gordura (dobras da última avaliação)
+  const reg = ult ? regiaoGordura(ult) : null;
+  if (reg) {
+    pl.regiao = reg.regiao;
+    if (reg.regiao === 'tronco') {
+      pl.finalizador = true;
+      if (obj.startsWith('perder')) pl.cardio = Math.min(5, pl.cardio + 1);
+      pl.motivos.push(`🎯 Sua gordura está mais concentrada na <b>barriga e tronco</b>${reg.rce ? ` (cintura/altura ${num(reg.rce, 2)}${reg.rce >= 0.5 ? ', acima de 0,5: é a gordura que mais pesa na saúde' : ''})` : ''}. Não existe queimar gordura só de um lugar, mas é a que mais responde a cardio + déficit: <b>+1 cardio</b>, <b>finalizador de 6 min</b> depois da força e abdômen/prancha nos treinos.`);
+    } else if (reg.regiao === 'pernas') {
+      pl.motivos.push('🎯 Sua gordura está mais nas <b>pernas</b>: os exercícios de perna (agachamento, avanço, terra) são os que mais gastam energia, então eles abrem cada treino. Gordura da perna costuma ser a última a sair, tenha paciência.');
+    } else if (reg.regiao === 'bracos') {
+      pl.motivos.push('🎯 Sua gordura está mais nos <b>braços</b>: ela sai junto com o resto do corpo; os exercícios de braço deixam o músculo firme por baixo.');
+    }
+  }
+  // perder rápido: mais cardio e finalizador, com freio automático
+  if (obj === 'perderRapido') {
+    pl.finalizador = true;
+    if (freioRapido()) {
+      pl.cardio = Math.min(pl.cardio, 3);
+      pl.motivos.push(`🛑 <b>Freio automático:</b> ${freioRapido()} Cardio voltou para 3× e a dieta para o déficit normal até estabilizar.`);
+    } else pl.motivos.push('⚡ <b>Perder rápido</b>: 4 a 5 cardios por semana, finalizador depois da força, descanso curto (45 s) e déficit maior na dieta. A força continua 3× para o que sai ser gordura, não músculo. Avise seu médico: perder rápido aumenta o risco de pedra na vesícula (dor forte do lado direito da barriga = procurar atendimento).');
+  }
+
   if (p.idade >= 50) { pl.desc += 15; pl.motivos.push('⏱️ Acima de 50 anos: descanso um pouco maior entre as séries.'); }
   if (!ult) pl.motivos.push('📏 Faça uma avaliação (Corpo → Dobras e medidas) para o plano se ajustar ao seu % de gordura e massa magra.');
 
@@ -147,7 +185,24 @@ function planoTreino() {
     : (pl.leve ? ['circuitoLeve', 'caminhada'] : ['circuito', 'caminhada']);
   return pl;
 }
-const exFicha = (f, pl = planoTreino()) => FICHAS[f].ex.map(id => pl.leve && TROCA_LEVE[id] ? TROCA_LEVE[id] : id);
+const exFicha = (f, pl = planoTreino()) => FICHAS[f].ex.flatMap(id => id === 'barra' && db.perfil.semBarra ? ['remadaCurvada', 'superman'] : [pl.leve && TROCA_LEVE[id] ? TROCA_LEVE[id] : id])
+  .filter((id, i, a) => !(pl.regiao === 'tronco' && id === 'rosca' && a.length > 5)) // troca 1 isolado de braço por abdômen
+  .concat(pl.regiao === 'tronco' && !FICHAS[f].ex.some(id => ['prancha', 'abdominal'].includes(id)) ? [FICHAS[f].ex.includes('prancha') ? 'abdominal' : 'prancha'] : []);
+
+// ---------- onde está a gordura (pelas dobras) ----------
+const GRUPOS_DOBRA = { tronco: ['abdominal', 'suprailiaca', 'supraespinhal', 'subescapular', 'axilar', 'peitoral'], bracos: ['triceps', 'biceps'], pernas: ['coxa', 'panturrilha'] };
+function regiaoGordura(av) {
+  const media = ds => { const v = ds.map(d => valorDobra(av.dobras?.[d])).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const m = Object.fromEntries(Object.entries(GRUPOS_DOBRA).map(([k, ds]) => [k, media(ds)]));
+  const rce = av.circ?.cintura && av.altura ? av.circ.cintura / av.altura : null;
+  // referência: no tronco as dobras são naturalmente ~1,3× as dos membros
+  const peso = { tronco: 1 / 1.3, bracos: 1, pernas: 1 };
+  const cand = Object.entries(m).filter(([, v]) => v != null).map(([k, v]) => [k, v * peso[k]]).sort((a, b) => b[1] - a[1]);
+  if (!cand.length) return rce >= 0.5 ? { regiao: 'tronco', rce, medias: m } : null;
+  let regiao = cand[0][0];
+  if (rce >= 0.55) regiao = 'tronco';
+  return { regiao, rce, medias: m };
+}
 const seriesEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? 3 : e.iso ? Math.max(2, pl.series - 1) : pl.series; };
 const faixaEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? e.faixa : e.iso ? [pl.faixa[0] + 2, pl.faixa[1] + 3] : pl.faixa; };
 const descEx = (id, pl) => { const e = EXERCICIOS[id]; return e.seg ? 60 : e.iso ? Math.max(45, pl.desc - 30) : pl.desc; };
@@ -188,6 +243,8 @@ const PRESETS = [
   { id: 'esteira2', tipo: 'esteira', nome: '🚶 Esteira inclinada 40 min', rounds: 1, trab: 2400, desc: 0 },
   { id: 'corda3', tipo: 'corda', nome: '🪢 Corda avançada', rounds: 12, trab: 90, desc: 30 },
   { id: 'caminhada1', tipo: 'caminhada', nome: '🚶 Caminhada 30 min', rounds: 1, trab: 1800, desc: 0 },
+  { id: 'final1', tipo: 'circuito', nome: '⚡ Finalizador 6 min', rounds: 9, trab: 25, desc: 15, exs: CIRC_FORTE },
+  { id: 'finalLeve1', tipo: 'circuitoLeve', nome: '⚡ Finalizador sem pulos', rounds: 9, trab: 25, desc: 15, exs: CIRC_LEVE },
   { id: 'caminhada2', tipo: 'caminhada', nome: '🚶 Caminhada 45 min', rounds: 1, trab: 2700, desc: 0 },
 ];
 // todos os tipos de cardio que dá para escolher (independente do local)
@@ -217,6 +274,37 @@ function diaLeve() {
   return (s.enjoo || 0) >= 3 || (s.vomito || 0) >= 2 || (s.tontura || 0) >= 3 || (s.cansaco || 0) >= 4
     || (typeof dorPedeLeve === 'function' && !!dorPedeLeve());
 }
+// ---------- ajuste do dia: olha ontem e hoje ----------
+const REG_GRUPO = { Coxas: 'Pernas', Panturrilha: 'Pernas', 'Glúteos': 'Pernas', Joelho: 'Pernas', Lombar: 'Pernas', Costas: 'Costas', Peito: 'Peito', Ombros: 'Ombros', 'Braços': 'Braços', 'Abdômen': 'Abdômen' };
+function ajusteDia(ds = hoje()) {
+  const x = db.dias[ds] || {}, ontem = addDias(ds, -1), xo = db.dias[ontem] || {}, s = x.sint || {};
+  const aj = { tirar: new Set(), menos: new Set(), global: 0, desc: 0, motivos: [], bom: false };
+  // dor de hoje
+  const dor = typeof avaliarDor === 'function' ? avaliarDor(ds) : null;
+  const grupos = (x.dor?.reg || []).map(r => REG_GRUPO[r]).filter(Boolean);
+  if (dor && grupos.length) {
+    if (dor.leve && dor.nivel !== 'normal') { grupos.forEach(g => aj.tirar.add(g)); aj.motivos.push(`🩹 Dor que pede cuidado em ${x.dor.reg.join(', ').toLowerCase()}: exercícios de <b>${[...aj.tirar].join(', ').toLowerCase()}</b> ficam fora hoje.`); }
+    else if (x.dor.n >= 2) { grupos.forEach(g => aj.menos.add(g)); aj.motivos.push(`💪 Dor de treino em ${x.dor.reg.join(', ').toLowerCase()}: <b>1 série a menos</b> em ${[...aj.menos].join(', ').toLowerCase()} e carga leve.`); }
+  }
+  // treino de ontem
+  const trOntem = db.treinos.filter(t => t.data === ontem && t.tipo === 'forca' && t.ex);
+  if (trOntem.length) {
+    const gOntem = [...new Set(trOntem.flatMap(t => Object.keys(t.ex).map(id => EXERCICIOS[id]?.grupo).filter(Boolean)))];
+    if (gOntem.length) aj.motivos.push(`📅 Ontem você treinou ${gOntem.join(', ').toLowerCase()}: esses músculos ainda estão se recuperando (48 h).`);
+  }
+  // sono, comida de ontem, sintomas, jejum
+  if (x.sono && x.sono < 6) { aj.global = -1; aj.desc += 15; aj.motivos.push(`😴 Dormiu ~${x.sono} h: <b>1 série a menos</b> em tudo e descanso maior. Treino curto e bem feito vale mais hoje.`); }
+  const comeuOntem = (xo.ref && Object.values(xo.ref).some(a => a.length)) ? totaisDia(ontem).kcal : null;
+  if (comeuOntem != null && comeuOntem < metasDieta().piso * 0.75) { aj.global = -1; aj.motivos.push(`🍽️ Ontem você comeu pouco (${Math.round(comeuOntem)} kcal): energia menor hoje, volume reduzido. Coma algo com carboidrato e proteína 1 a 2 h antes.`); }
+  if ((s.enjoo || 0) === 2 || (s.cansaco || 0) === 3 || (s.tontura || 0) === 2) { aj.global = -1; aj.motivos.push('🤢 Sintomas moderados hoje: 1 série a menos e pare se a tontura aumentar.'); }
+  if (ds === hoje() && typeof jejumAgora === 'function') { const j = jejumAgora(); if (j && j.horas >= 5 && new Date().getHours() >= 8) aj.motivos.push(`⏳ Você está há ${Math.floor(j.horas)} h sem comer: faça um lanche leve com proteína antes de treinar.`); }
+  const nOntem = typeof notaDia === 'function' ? notaDia(ontem) : null;
+  if (!aj.global && !aj.tirar.size && !aj.menos.size && (x.sono || 0) >= 7 && (nOntem?.nota || 0) >= 70) {
+    aj.bom = true; aj.motivos.push(`🚀 Ontem foi um dia bom (nota ${nOntem.nota}) e você dormiu bem: <b>dia de tentar progredir</b> (+1 repetição ou mais carga).`);
+  }
+  return aj;
+}
+
 const presetDe = tipo => PRESETS.find(x => x.id === `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}`) ? `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}` : null;
 function rotulo(t) {
   if (t.tipo === 'forca') return t.ficha === 'barra' ? '🔝 Barra' : `💪 ${FICHAS[t.ficha]?.nome || 'Força'}`;
@@ -284,7 +372,7 @@ function cardPlano(pl) {
     <p class="suave" style="margin:0 0 4px">Onde você treina?</p>
     <div class="chips">${Object.entries(L).map(([k, l]) => `<button class="chip ${pl.local === k ? 'on' : ''}" data-acao="localTreino" data-k="${k}">${l.ic} ${l.nome}</button>`).join('')}</div>
     <p class="suave" style="margin:8px 0 4px">Foco</p>
-    <div class="chips">${Object.entries(BASE_OBJ).map(([k, o]) => `<button class="chip ${pl.obj === k ? 'on' : ''}" data-acao="objTreino" data-k="${k}">${{ perder: '🔥', manter: '⚖️', ganhar: '💪' }[k]} ${o.nome}</button>`).join('')}</div>
+    <div class="chips">${Object.entries(BASE_OBJ).map(([k, o]) => `<button class="chip ${pl.obj === k ? 'on' : ''}" data-acao="objTreino" data-k="${k}">${{ perder: '🔥', perderRapido: '⚡', manter: '⚖️', ganhar: '💪' }[k]} ${o.nome}</button>`).join('')}</div>
     <div class="stats" style="margin-top:12px">
       <div><b>${pl.forca}×</b><span>força/semana</span></div>
       <div><b>${pl.cardio}×</b><span>cardio/semana</span></div>
@@ -300,7 +388,7 @@ function cardBiblioteca(pl) {
   const casa = pl.local !== 'academia', l = casa ? 'c' : 'a';
   const grupos = {};
   for (const [id, e] of Object.entries(EXERCICIOS)) if (e.onde.includes(l)) (grupos[e.grupo] ??= []).push([id, e.nome, e.como]);
-  if (casa) grupos['Barra fixa'] = [['barra', 'Barra fixa', 'Siga o “Programa da primeira barra” acima: cada fase prepara a próxima.']];
+  if (casa && !db.perfil.semBarra) grupos['Barra fixa'] = [['barra', 'Barra fixa', 'Siga o “Programa da primeira barra” acima: cada fase prepara a próxima.']];
   const cardio = [...new Set(['corda', ...(pl.local === 'academia' ? [] : (pl.leve ? CIRC_LEVE : CIRC_FORTE))])];
   if (cardio.length) grupos['Cardio e circuito'] = cardio.map(id => [id, MOVS_CARDIO[id][0], MOVS_CARDIO[id][1]]);
   if (pl.local === 'casaBoxe') grupos['Golpes de boxe'] = GOLPES_ANIM.map(([id, n, c]) => [id, n, c]);
@@ -333,14 +421,26 @@ function cardSemana() {
     <p class="suave">Plano: ${pl.forca} dias de força (é o que segura o músculo com o Mounjaro) + ${pl.cardio} de cardio.</p></section>`;
 }
 
+function cardAjusteDia() {
+  const aj = ajusteDia();
+  if (!aj.motivos.length) return '';
+  return `<section class="card ${aj.bom ? 'destaque' : ''}"><h2>🧭 Ajuste de hoje <small>ontem + hoje</small></h2>
+    <ul class="rel">${aj.motivos.map(m => `<li>${m}</li>`).join('')}</ul>
+    <p class="suave">Já entra sozinho na ficha quando você começa o treino. Marque dor, sono e sintomas em “Como estou hoje” para o ajuste ficar certo.</p></section>`;
+}
+
 function cardBarraPrograma() {
+  if (db.perfil.semBarra) return `<section class="card"><h2>🔝 Barra fixa <small>pausada</small></h2>
+    <p>Sem barra por enquanto: nas fichas ela foi trocada por <b>remada curvada com halter</b> + <b>superman</b>, que trabalham as mesmas costas.</p>
+    <button class="btn fantasma" data-acao="semBarra">Voltar a treinar para a barra</button></section>`;
   const f = db.barra.fase, F = FASES_BARRA[f], p = progressoBarra();
   return `<section class="card"><h2>🔝 Programa da primeira barra <small>fase ${f + 1}/${FASES_BARRA.length}</small></h2>
     <ol class="passos">${FASES_BARRA.map((x, i) => `<li class="${i < f ? 'feito' : i === f ? 'atual' : ''}">${i < f ? '✅' : i === f ? '👉' : '🔒'} ${x.nome}</li>`).join('')}</ol>
     <p><b>Agora: ${F.nome}</b> · meta ${F.series}×${F.meta} ${F.un}</p>
     ${blocoComoFazer(f >= 3 ? 'barra' : '', `barra fixa ${F.nome}`, F.como)}
     <p class="suave">Bata a meta em 2 treinos diferentes para liberar a próxima fase (${p}/2).</p>
-    <button class="btn azul" data-acao="iniciarFicha" data-id="barra">Treinar barra agora</button></section>`;
+    <button class="btn azul" data-acao="iniciarFicha" data-id="barra">Treinar barra agora</button>
+    <button class="btn fantasma largo" style="margin-top:8px" data-acao="semBarra">🚫 Não tenho como fazer barra agora</button></section>`;
 }
 
 function telaTreino() {
@@ -353,6 +453,8 @@ function telaTreino() {
   return `
   <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>${typeof notaDorTreino === 'function' ? notaDorTreino() : ''}
     ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>
+
+  ${cardAjusteDia()}
 
   ${cardPlano(pl)}
 
@@ -415,11 +517,17 @@ function telaTreino() {
 const novasSeries = n => Array.from({ length: n }, () => ({ v: '', ok: false }));
 function iniciarFicha(f) {
   if (db.sessao && !confirm('Já tem um treino em andamento. Descartar e começar outro?')) return;
-  const pl = planoTreino(), ids = f === 'barra' ? ['barra'] : exFicha(f, pl), ex = {};
+  const pl = planoTreino(), aj = ajusteDia();
+  let ids = f === 'barra' ? ['barra'] : exFicha(f, pl).filter(id => !aj.tirar.has(EXERCICIOS[id]?.grupo));
+  if (!ids.length) return toast('Hoje todos os exercícios dessa ficha pegam a região com dor. Faça a outra ficha ou um cardio leve.');
+  const ex = {};
   for (const id of ids) {
     if (id === 'barra') ex.barra = { fase: db.barra.fase, series: novasSeries(FASES_BARRA[db.barra.fase].series) };
-    else ex[id] = { nivel: EXERCICIOS[id].niveis ? nivelEx(id) : undefined, series: novasSeries(seriesEx(id, pl)),
-      faixa: faixaEx(id, pl), desc: descEx(id, pl), kg: usaCarga(id) ? (ultimoComEx(id)?.ex[id].kg ?? '') : undefined };
+    else {
+      const base = seriesEx(id, pl), n = Math.max(Math.min(2, base), base + aj.global - (aj.menos.has(EXERCICIOS[id].grupo) ? 1 : 0));
+      ex[id] = { nivel: EXERCICIOS[id].niveis ? nivelEx(id) : undefined, series: novasSeries(n),
+        faixa: faixaEx(id, pl), desc: descEx(id, pl) + aj.desc, kg: usaCarga(id) ? (ultimoComEx(id)?.ex[id].kg ?? '') : undefined };
+    }
   }
   db.sessao = { ficha: f, data: hoje(), ini: Date.now(), ex };
   salvar(); irPara('treino');
@@ -456,7 +564,9 @@ function telaSessao() {
   return `
   <section class="card"><h2>${titulo} <small>começou ${new Date(s.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></h2>
     <p class="suave">Escreva quantas fez e toque ✓. O descanso começa sozinho. Deixou em branco? Vale o número cinza.</p>
-    ${diaLeve() ? '<div class="alerta aviso">Você marcou sintomas fortes hoje: vá mais leve, pare se sentir tontura.</div>' : ''}</section>
+    ${diaLeve() ? '<div class="alerta aviso">Você marcou sintomas fortes hoje: vá mais leve, pare se sentir tontura.</div>' : ''}
+    ${(() => { const aj = ajusteDia(); return aj.global || aj.tirar.size || aj.menos.size ? `<div class="alerta info">🧭 Ficha ajustada para hoje: ${aj.motivos.filter(m => !/Ontem você treinou|progredir/.test(m)).map(m => m.replace(/<[^>]+>/g, '')).join(' ')}</div>` : ''; })()}
+    ${planoTreino().finalizador ? '<p class="suave">⚡ Ao finalizar, o app oferece o <b>finalizador de 6 min</b>.</p>' : ''}</section>
   ${cards}
   <div class="linha"><button class="btn fantasma" data-acao="cancelarSessao">Descartar</button><button class="btn" data-acao="finalizarSessao">🏁 Finalizar treino</button></div>`;
 }
@@ -486,6 +596,9 @@ function finalizarSessao() {
   }
   db.sessao = null; pararDescanso(); salvar(); render();
   if (msgBarra) alert(msgBarra); else toast('🏁 Treino salvo. Mandou bem!');
+  const pl = planoTreino();
+  if (s.ficha !== 'barra' && pl.finalizador && !diaLeve() && confirm('⚡ Fazer agora o finalizador de 6 minutos? (circuito rápido que aumenta o gasto de gordura)'))
+    iniciarTimer(PRESETS.find(p => p.id === (pl.leve ? 'finalLeve1' : 'final1')));
 }
 
 // ---------- som, voz e tela ligada ----------
@@ -603,6 +716,7 @@ function terminarTimer() {
 // ---------- ações ----------
 Object.assign(ACOES, {
   iniciarFicha: el => iniciarFicha(el.dataset.id),
+  semBarra: () => { db.perfil.semBarra = !db.perfil.semBarra; salvar(); render(); toast(db.perfil.semBarra ? 'Barra trocada por remada curvada + superman' : 'Programa da barra de volta'); },
   escolherCardio: el => { db.perfil.cardioEscolha = el.dataset.k; salvar(); render(); toast(`Cardio: ${NOMES_TIPO[el.dataset.k]}`); },
   localTreino: el => { db.perfil.localTreino = el.dataset.k; salvar(); render(); toast(`${LOCAIS_TREINO[el.dataset.k].ic} Treino: ${LOCAIS_TREINO[el.dataset.k].nome}`); },
   objTreino: el => { db.perfil.objetivo = el.dataset.k; salvar(); render(); toast(`Foco: ${BASE_OBJ[el.dataset.k].nome}`); },

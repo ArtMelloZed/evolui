@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para o celular baixar a nova.
-const VERSAO = 'evolui-v21';
+const VERSAO = 'evolui-v22';
 const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'movimentos.js', 'treino.js', 'avaliacao.js', 'taco.js', 'alimentacao.js', 'coach.js', 'resumo.js', 'dias.js', 'saude.js', 'cardapio.js', 'diario.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'nuvem.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
