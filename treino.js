@@ -292,6 +292,12 @@ function ajusteDia(ds = hoje()) {
     const gOntem = [...new Set(trOntem.flatMap(t => Object.keys(t.ex).map(id => EXERCICIOS[id]?.grupo).filter(Boolean)))];
     if (gOntem.length) aj.motivos.push(`📅 Ontem você treinou ${gOntem.join(', ').toLowerCase()}: esses músculos ainda estão se recuperando (48 h).`);
   }
+  // check-list dos últimos treinos: completou as séries planejadas?
+  const ult2 = db.treinos.filter(t => t.tipo === 'forca' && t.plan && t.data < ds).slice(-2);
+  if (ult2.length === 2) {
+    const pct = ult2.reduce((a, t) => a + t.feitas, 0) / ult2.reduce((a, t) => a + t.plan, 0);
+    if (pct < 0.75) { aj.global = -1; aj.motivos.push(`📉 Nos 2 últimos treinos você completou ${Math.round(pct * 100)}% das séries: diminuí o volume para caber no seu ritmo. Quando completar tudo de novo, ele volta.`); }
+  }
   // sono, comida de ontem, sintomas, jejum
   if (x.sono && x.sono < 6) { aj.global = -1; aj.desc += 15; aj.motivos.push(`😴 Dormiu ~${x.sono} h: <b>1 série a menos</b> em tudo e descanso maior. Treino curto e bem feito vale mais hoje.`); }
   const comeuOntem = (xo.ref && Object.values(xo.ref).some(a => a.length)) ? totaisDia(ontem).kcal : null;
@@ -307,7 +313,7 @@ function ajusteDia(ds = hoje()) {
 
 const presetDe = tipo => PRESETS.find(x => x.id === `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}`) ? `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}` : null;
 function rotulo(t) {
-  if (t.tipo === 'forca') return t.ficha === 'barra' ? '🔝 Barra' : `💪 ${FICHAS[t.ficha]?.nome || 'Força'}`;
+  if (t.tipo === 'forca') return t.ficha === 'barra' ? '🔝 Barra' : `💪 ${t.nome || FICHAS[t.ficha]?.nome || 'Força'}`;
   return NOMES_TIPO[t.tipo] || t.tipo;
 }
 
@@ -321,7 +327,10 @@ function sugestaoHoje() {
   const sem = treinosSemana(), forca = sem.filter(t => t.tipo === 'forca' && t.ficha !== 'barra').length;
   const fullBody = !['S1', 'I1', 'S2', 'I2'].includes(pl.rotacao[0]);
   const ontemForca = db.treinos.some(t => t.data === addDias(hoje(), -1) && t.tipo === 'forca');
-  if (forca < pl.forca && !(fullBody && ontemForca)) {
+  if (forca < pl.forca && typeof gerarTreinos === 'function') {
+    const G = gerarTreinos();
+    if (G.descansado && G.ops[0].ex.length >= 3) return { txt: `💪 Dia de força (${forca}/${pl.forca} na semana). Montei 2 opções para hoje: <b>${G.ops[0].nome.replace(/^\S+\s/, '')}</b> ou <b>${G.ops[1].nome.replace(/^\S+\s/, '')}</b>.`, acao: 'gerado', id: 0, btn: `Começar ${G.ops[0].nome.replace(/^\S+\s/, '')} (~${G.ops[0].min} min)` };
+  } else if (forca < pl.forca && !(fullBody && ontemForca)) {
     const f = proximaFicha(pl);
     return { txt: `💪 Dia de força: <b>${FICHAS[f].nome}</b> (${forca}/${pl.forca} na semana).`, acao: 'ficha', id: f, btn: `Começar ${FICHAS[f].nome}` };
   }
@@ -403,7 +412,7 @@ function cardTreinoHoje() {
   if (db.sessao) return `<section class="card"><h2>🏋️ Treino em andamento</h2><button class="btn" data-ir="treino">Continuar treino</button></section>`;
   const s = sugestaoHoje();
   return `<section class="card"><h2>🏋️ Treino de hoje</h2><p>${s.txt}</p>${typeof notaDorTreino === 'function' ? notaDorTreino() : ''}
-    ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>`;
+    ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : s.acao === 'gerado' ? 'iniciarGerado' : 'iniciarPreset'}" data-id="${s.id}" data-j="${s.id}">${s.btn}</button>` : ''}</section>`;
 }
 
 function cardSemana() {
@@ -452,7 +461,7 @@ function telaTreino() {
   const tiposTimer = TIPOS_CARDIO;
   return `
   <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>${typeof notaDorTreino === 'function' ? notaDorTreino() : ''}
-    ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>
+    ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : s.acao === 'gerado' ? 'iniciarGerado' : 'iniciarPreset'}" data-id="${s.id}" data-j="${s.id}">${s.btn}</button>` : ''}</section>
 
   ${cardAjusteDia()}
 
@@ -460,15 +469,17 @@ function telaTreino() {
 
   ${cardSemana()}
 
-  <section class="card"><h2>💪 Força <small>${pl.rotacao.length > 2 ? 'na ordem, 4× por semana' : 'alternando'}</small></h2>
-    <div class="grade2">
+  ${typeof cardTreinosDia === 'function' ? cardTreinosDia() : ''}
+
+  <section class="card"><details><summary>📋 Fichas fixas ${pl.rotacao.map(k => FICHAS[k].nome.replace('Treino ', '')).join('/')} (se preferir)</summary>
+    <div class="grade2" style="margin-top:8px">
       ${pl.rotacao.map(k => `<button class="btn fantasma" data-acao="iniciarFicha" data-id="${k}"><b>${FICHAS[k].nome}</b><br><span class="suave">${exFicha(k, pl).map(id => id === 'barra' ? 'Barra' : EXERCICIOS[id].nome.split(' (')[0]).join(' · ')}</span></button>`).join('')}
     </div>
     ${emCasa() ? `<div class="linha" style="margin-top:10px">
       <label>Peso do halter (kg)<input data-campo="halterKg" type="number" inputmode="decimal" step="0.5" value="${p.halterKg}"></label>
       <span class="fixo suave" style="padding-bottom:12px">${p.halterConfirmado ? '✅ pesado' : '⚠️ estimado'}</span>
     </div>` : '<p class="suave" style="margin-top:8px">Na academia você anota a carga de cada exercício e o app diz quando subir.</p>'}
-  </section>
+  </details></section>
 
   ${emCasa() ? cardBarraPrograma() : ''}
 
@@ -542,7 +553,7 @@ function linhaSeries(id, x, ultimas, padrao) {
 }
 
 function telaSessao() {
-  const s = db.sessao, titulo = s.ficha === 'barra' ? 'Programa da barra' : FICHAS[s.ficha].nome;
+  const s = db.sessao, titulo = s.ficha === 'barra' ? 'Programa da barra' : s.nome || FICHAS[s.ficha]?.nome || 'Treino';
   const cards = Object.entries(s.ex).map(([id, x]) => {
     if (id === 'barra') {
       const F = FASES_BARRA[x.fase], ult = [...db.barra.logs].reverse().find(l => l.fase === x.fase);
@@ -564,6 +575,7 @@ function telaSessao() {
   return `
   <section class="card"><h2>${titulo} <small>começou ${new Date(s.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></h2>
     <p class="suave">Escreva quantas fez e toque ✓. O descanso começa sozinho. Deixou em branco? Vale o número cinza.</p>
+    ${s.circuito ? '<div class="alerta info">🔥 <b>Circuito:</b> faça a 1ª série de cada exercício em sequência (15 s entre eles), descanse 1 min e comece a próxima volta. Cada “série” aqui = uma volta.</div>' : ''}
     ${diaLeve() ? '<div class="alerta aviso">Você marcou sintomas fortes hoje: vá mais leve, pare se sentir tontura.</div>' : ''}
     ${(() => { const aj = ajusteDia(); return aj.global || aj.tirar.size || aj.menos.size ? `<div class="alerta info">🧭 Ficha ajustada para hoje: ${aj.motivos.filter(m => !/Ontem você treinou|progredir/.test(m)).map(m => m.replace(/<[^>]+>/g, '')).join(' ')}</div>` : ''; })()}
     ${planoTreino().finalizador ? '<p class="suave">⚡ Ao finalizar, o app oferece o <b>finalizador de 6 min</b>.</p>' : ''}</section>
@@ -572,8 +584,10 @@ function telaSessao() {
 }
 
 function finalizarSessao() {
-  const s = db.sessao, reg = { data: s.data, ts: Date.now(), tipo: 'forca', ficha: s.ficha, min: Math.round((Date.now() - s.ini) / 6e4), ex: {} };
+  const s = db.sessao, reg = { data: s.data, ts: Date.now(), tipo: 'forca', ficha: s.ficha, ...(s.nome ? { nome: s.nome } : {}), min: Math.round((Date.now() - s.ini) / 6e4), ex: {} };
   let msgBarra = '';
+  reg.plan = Object.values(s.ex).reduce((a, x) => a + x.series.length, 0);
+  reg.feitas = Object.values(s.ex).reduce((a, x) => a + x.series.filter(v => v.ok).length, 0);
   for (const [id, x] of Object.entries(s.ex)) {
     const feitas = x.series.filter(v => v.ok).map(v => +v.v || 0);
     if (!feitas.length) continue;

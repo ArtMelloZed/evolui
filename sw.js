@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para o celular baixar a nova.
-const VERSAO = 'evolui-v22';
-const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'movimentos.js', 'treino.js', 'avaliacao.js', 'taco.js', 'alimentacao.js', 'coach.js', 'resumo.js', 'dias.js', 'saude.js', 'cardapio.js', 'diario.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'nuvem.js', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSAO = 'evolui-v23';
+const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'movimentos.js', 'treino.js', 'gerador.js', 'avaliacao.js', 'taco.js', 'alimentacao.js', 'coach.js', 'resumo.js', 'dias.js', 'saude.js', 'cardapio.js', 'diario.js', 'manifest.json', 'img/fundo.jpg', 'img/qr.png', 'instalar.js', 'nuvem.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
