@@ -545,9 +545,11 @@ function iniciarFicha(f) {
 }
 
 function linhaSeries(id, x, ultimas, padrao) {
+  const seg = !!EXERCICIOS[id]?.seg; // exercício de tempo (prancha...): ganha o botão do cronômetro
   return `<div class="series">${x.series.map((s, i) => `
-    <div class="serie ${s.ok ? 'ok' : ''}"><span>${i + 1}ª</span>
+    <div class="serie ${seg ? 'seg' : ''} ${s.ok ? 'ok' : ''}"><span>${i + 1}ª</span>
       <input type="number" inputmode="numeric" data-serie="${id}:${i}" value="${s.v}" placeholder="${ultimas?.[i] ?? padrao}">
+      ${seg ? `<button class="crono" data-acao="crAbrir" data-id="${id}" data-i="${i}" aria-label="cronômetro">⏱</button>` : ''}
       <button data-acao="okSerie" data-id="${id}" data-i="${i}" aria-label="série feita">${s.ok ? '✅' : '✓'}</button></div>`).join('')}
     <button class="chip" data-acao="maisSerie" data-id="${id}">+ série</button></div>`;
 }
@@ -653,6 +655,59 @@ function tickDescanso() {
 }
 function pararDescanso() { if (desc) clearInterval(desc.iv); desc = null; const d = $('#descanso'); if (d) d.hidden = true; }
 
+// ---------- cronômetro dos exercícios de tempo (prancha, prancha lateral...) ----------
+// 3 s para se posicionar, depois conta para cima; apita na meta mínima e no topo da faixa.
+// "Parei! Salvar" grava os segundos na série, marca como feita e começa o descanso.
+// Exercício "cada lado": cronometra um lado, 5 s para trocar, cronometra o outro e salva o MENOR tempo.
+let cr = null;
+function abrirCrono(id, i) {
+  garantirAudio(); pararDescanso();
+  const e = EXERCICIOS[id], x = db.sessao.ex[id], fx = x.faixa || e.faixa;
+  cr = { id, i, fx, lado: e.cada ? 1 : 0, t1: 0, nome: `${e.nome} · ${i + 1}ª série` };
+  comecarContagem(3);
+  $('#cronos').hidden = false; document.body.style.overflow = 'hidden';
+  ligarTela(); falar(e.cada ? 'Prepare-se. Primeiro lado.' : 'Prepare-se');
+  cr.iv = setInterval(tickCrono, 100); tickCrono();
+}
+function comecarContagem(prep) { cr.ini = Date.now() + prep * 1000; cr.ult = null; cr.avisou = 0; cr.comecou = false; }
+function tickCrono() {
+  if (!cr) return;
+  const r = (Date.now() - cr.ini) / 1000, el = $('#cronos');
+  $('#crNome').textContent = cr.nome + (cr.lado ? ` · lado ${cr.lado}` : '');
+  $('#crMeta').textContent = `Meta: ${cr.fx[0]}–${cr.fx[1]} segundos${cr.lado === 2 ? ` · lado 1: ${cr.t1} s` : ''}`;
+  if (r < 0) {
+    const s = Math.ceil(-r);
+    if (s !== cr.ult) { cr.ult = s; bip(700, 0.1); }
+    $('#crFase').textContent = cr.lado === 2 && cr.t1 ? 'TROQUE DE LADO' : 'PREPARE-SE';
+    $('#crTempo').textContent = s;
+    $('#crBarra').style.width = '0%';
+    el.className = cr.lado === 2 ? 'cr-lado' : '';
+    return;
+  }
+  if (!cr.comecou) { cr.comecou = true; bip(1200, 0.4); falar('Vai!'); }
+  const seg = Math.floor(r);
+  $('#crTempo').textContent = seg < 60 ? seg : fmtTempo(seg);
+  $('#crBarra').style.width = Math.min(100, r / cr.fx[1] * 100) + '%';
+  if (cr.avisou < 1 && r >= cr.fx[0]) { cr.avisou = 1; bip(1000, 0.3); falar('Meta mínima! Segura mais um pouco.'); }
+  if (cr.avisou < 2 && r >= cr.fx[1]) { cr.avisou = 2; bip(1300, 0.2); setTimeout(() => bip(1300, 0.4), 250); falar('Topo! Pode parar.'); }
+  $('#crFase').textContent = cr.avisou === 2 ? 'TOPO! 🔥' : cr.avisou === 1 ? 'META BATIDA ✔' : 'SEGURA!';
+  el.className = cr.avisou === 2 ? 'cr-topo' : cr.avisou === 1 ? 'cr-meta' : 'cr-vai';
+}
+function fecharCrono() { if (cr) clearInterval(cr.iv); cr = null; $('#cronos').hidden = true; document.body.style.overflow = ''; soltarTela(); }
+function pararCrono() {
+  if (!cr) return;
+  const r = (Date.now() - cr.ini) / 1000;
+  if (r < 1) { fecharCrono(); return; } // nem começou: só fecha
+  const segs = Math.floor(r);
+  if (cr.lado === 1) { cr.t1 = segs; cr.lado = 2; comecarContagem(5); bip(600, 0.3); falar('Troque de lado'); return; }
+  const v = cr.lado === 2 ? Math.min(cr.t1, segs) : segs;
+  const { id, i } = cr, x = db.sessao.ex[id];
+  fecharCrono();
+  x.series[i].v = String(v); x.series[i].ok = true; salvar(); render();
+  toast(`⏱ ${v} s salvos na ${i + 1}ª série`);
+  if (x.series.some(s => !s.ok)) iniciarDescanso(x.desc || EXERCICIOS[id].desc);
+}
+
 // ---------- timer de rounds ----------
 let tm = null;
 function sortearCombo(round) {
@@ -755,6 +810,9 @@ Object.assign(ACOES, {
     s.v = inp.value || inp.placeholder; s.ok = true; salvar(); render();
     if (x.series.some(v => !v.ok)) iniciarDescanso(id === 'barra' ? 90 : x.desc || EXERCICIOS[id].desc);
   },
+  crAbrir: el => abrirCrono(el.dataset.id, +el.dataset.i),
+  crParar: () => pararCrono(),
+  crCancelar: () => { if (cr && cr.comecou && !confirm('Cancelar sem salvar o tempo?')) return; fecharCrono(); },
   maisSerie: el => { db.sessao.ex[el.dataset.id].series.push({ v: '', ok: false }); salvar(); render(); },
   cancelarSessao: () => { if (confirm('Descartar este treino?')) { db.sessao = null; pararDescanso(); salvar(); render(); } },
   finalizarSessao: () => finalizarSessao(),
