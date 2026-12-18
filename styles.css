@@ -181,11 +181,11 @@ label.alvoC { color: var(--laranja); }
 
 .abas {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   background: rgba(18,21,27,.88); backdrop-filter: blur(8px); border-top: 1px solid var(--borda);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
 }
-.abas button { background: none; border: 0; color: var(--suave); display: grid; gap: 2px; justify-items: center; font-size: 12px; padding: 6px 0; }
+.abas button { background: none; border: 0; color: var(--suave); display: grid; gap: 2px; justify-items: center; font-size: 11px; padding: 6px 0; min-width: 0; }
 .abas button span { font-size: 20px; }
 .abas button.ativa { color: var(--texto); }
 
@@ -332,3 +332,24 @@ ol.passos { list-style: decimal; }
 .nota { color: #10141a; font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 .parte { display: grid; grid-template-columns: 9.5em 1fr 3em; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
 .parte b { text-align: right; }
+
+/* ---- cardápio ---- */
+.opcao { background: var(--card2); border: 1px solid var(--borda); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.opcao ul { margin: 6px 0; padding-left: 18px; }
+.opcao p { margin: 4px 0 8px; }
+.opcao.mini p { margin: 2px 0 6px; }
+.opcao-tit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.selo { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #3a2a12; color: var(--laranja); border: 1px solid #6b4c1c; white-space: nowrap; }
+.selo.fibra { background: #2b2350; color: var(--roxo); border-color: #4b3c8a; }
+.selo.azul { background: #12263a; color: var(--azul); border-color: #1f4366; }
+.refcard.atrasada { border-color: #6b4c1c; }
+.refcard.feita { opacity: .92; }
+.linhahora { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+.linhahora input[type=time] { width: auto; padding: 6px 8px; }
+
+/* ---- relatório do dia ---- */
+.notadia { display: inline-flex; align-items: baseline; gap: 8px; border: 2px solid; border-radius: 14px; padding: 6px 14px; margin: 4px 0 8px; }
+.notadia b { font-size: 34px; line-height: 1; }
+ul.rel { margin: 4px 0; padding-left: 18px; }
+ul.rel li { margin: 4px 0; }
+.analise { background: var(--card2); border-left: 3px solid var(--azul); border-radius: 8px; padding: 10px 12px; line-height: 1.5; }

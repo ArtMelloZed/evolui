@@ -172,6 +172,7 @@ function alertas() {
   if ((s.vomito || 0) >= 3 || (s.diarreia || 0) >= 4) a.push(['perigo', '🚰 Vômito/diarreia forte: beba líquidos aos poucos (soro caseiro ou de farmácia). Se não conseguir manter líquidos, procure atendimento.']);
   if (new Date().getHours() >= 18 && protDia() < metaProt() * 0.6) a.push(['aviso', `🍗 Proteína baixa hoje (${protDia()} de ${metaProt()} g). Uma refeição rica em proteína ainda ajuda.`]);
   if (typeof alertasAvaliacao === 'function') a.push(...alertasAvaliacao());
+  if (typeof alertaJejum === 'function') { const j = alertaJejum(); if (j) a.push(j); }
   return a;
 }
 
@@ -208,10 +209,13 @@ function telaHoje() {
     <h2>💉 Mounjaro</h2>${mj}
   </section>
 
+  ${typeof cardCardapioHoje === 'function' ? cardCardapioHoje() : ''}
+
   ${typeof cardTreinoHoje === 'function' ? cardTreinoHoje() : ''}
 
   ${typeof cardResumoSemana === 'function' ? cardResumoSemana() : ''}` : ''}
   ${typeof cardMeusDias === 'function' ? cardMeusDias() : ''}
+  ${typeof cardDiario === 'function' ? cardDiario() : ''}
 
   <section class="card">
     <h2>🍗 Proteína <small>meta ${mp} g</small></h2>
@@ -252,6 +256,7 @@ function telaHoje() {
       const on = (d.sint[k] ?? -1) === v;
       return `<button class="${on ? 'on' : ''}" style="${on ? `background:${CORES_ESCALA[v]}` : ''}" data-acao="sint" data-k="${k}" data-v="${v}">${v}</button>`;
     }).join('')}</div>`).join('')}
+    ${typeof blocoSaude === 'function' ? blocoSaude(d) : ''}
   </section>
 
   <section class="card">
@@ -462,7 +467,7 @@ const TELAS = {
 function render() {
   const [titulo, fn] = TELAS[aba];
   $('#titulo').textContent = titulo;
-  $('#subtitulo').textContent = aba === 'hoje' || aba === 'comida' ? fmtDataLonga(dSel()) : '';
+  $('#subtitulo').textContent = ['hoje', 'comida', 'cardapio', 'diario'].includes(aba) ? fmtDataLonga(dSel()) : '';
   $('#view').innerHTML = fn();
   document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('ativa', b.dataset.aba === aba));
   const fab = $('#fabCoach'); if (fab) fab.hidden = !TELAS.coach || aba === 'coach';

@@ -214,7 +214,8 @@ const inicioSemana = (d = hoje()) => addDias(d, -((parse(d).getDay() + 6) % 7));
 function treinosSemana() { const i = inicioSemana(); return db.treinos.filter(t => t.data >= i && t.data <= addDias(i, 6)); }
 function diaLeve() {
   const s = db.dias[hoje()]?.sint || {};
-  return (s.enjoo || 0) >= 3 || (s.vomito || 0) >= 2 || (s.tontura || 0) >= 3 || (s.cansaco || 0) >= 4;
+  return (s.enjoo || 0) >= 3 || (s.vomito || 0) >= 2 || (s.tontura || 0) >= 3 || (s.cansaco || 0) >= 4
+    || (typeof dorPedeLeve === 'function' && !!dorPedeLeve());
 }
 const presetDe = tipo => PRESETS.find(x => x.id === `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}`) ? `${tipo}${db.treinos.filter(t => t.tipo === tipo).length >= 4 ? 2 : 1}` : null;
 function rotulo(t) {
@@ -227,8 +228,8 @@ function sugestaoHoje() {
   if (feitos.length) return { txt: `✅ Já treinou hoje: ${feitos.map(rotulo).join(', ')}. Boa!` };
   const pl = planoTreino();
   if (diaLeve()) return pl.local === 'academia'
-    ? { txt: '😮‍💨 Você marcou sintomas fortes hoje. Prefira algo leve: esteira devagar ou alongamento. Descansar também conta.', acao: 'timer', id: 'esteira1', btn: 'Esteira leve' }
-    : { txt: '😮‍💨 Você marcou sintomas fortes hoje. Prefira algo leve: caminhada curta ou alongamento. Descansar também conta.' };
+    ? { txt: `${(typeof dorPedeLeve === 'function' && dorPedeLeve()) || '😮‍💨 Você marcou sintomas fortes hoje.'} Prefira algo leve: esteira devagar ou alongamento. Descansar também conta.`, acao: 'timer', id: 'esteira1', btn: 'Esteira leve' }
+    : { txt: `${(typeof dorPedeLeve === 'function' && dorPedeLeve()) || '😮‍💨 Você marcou sintomas fortes hoje.'} Prefira algo leve: caminhada curta ou alongamento. Descansar também conta.` };
   const sem = treinosSemana(), forca = sem.filter(t => t.tipo === 'forca' && t.ficha !== 'barra').length;
   const fullBody = !['S1', 'I1', 'S2', 'I2'].includes(pl.rotacao[0]);
   const ontemForca = db.treinos.some(t => t.data === addDias(hoje(), -1) && t.tipo === 'forca');
@@ -313,7 +314,7 @@ function cardBiblioteca(pl) {
 function cardTreinoHoje() {
   if (db.sessao) return `<section class="card"><h2>🏋️ Treino em andamento</h2><button class="btn" data-ir="treino">Continuar treino</button></section>`;
   const s = sugestaoHoje();
-  return `<section class="card"><h2>🏋️ Treino de hoje</h2><p>${s.txt}</p>
+  return `<section class="card"><h2>🏋️ Treino de hoje</h2><p>${s.txt}</p>${typeof notaDorTreino === 'function' ? notaDorTreino() : ''}
     ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>`;
 }
 
@@ -350,7 +351,7 @@ function telaTreino() {
   const presets = PRESETS.filter(x => x.tipo === cEsc);
   const tiposTimer = TIPOS_CARDIO;
   return `
-  <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>
+  <section class="card"><h2>⭐ Sugestão de hoje</h2><p>${s.txt}</p>${typeof notaDorTreino === 'function' ? notaDorTreino() : ''}
     ${s.acao ? `<button class="btn" data-acao="${s.acao === 'ficha' ? 'iniciarFicha' : 'iniciarPreset'}" data-id="${s.id}">${s.btn}</button>` : ''}</section>
 
   ${cardPlano(pl)}

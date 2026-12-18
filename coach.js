@@ -13,7 +13,8 @@ const CHAVE_LS = 'evolui:gemini', MODELO_LS = 'evolui:geminiModelo';
 const lerLS = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const gravarLS = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* bloqueado */ } };
 
-let coachTxt = '', coachFoto = null, coachEsperando = false, coachVistos = -1;
+let coachTxt = '', coachFoto = null, coachEsperando = false, coachVistos = -1, coachStatus = '', coachUltFoto = null;
+function statusCoach(s) { coachStatus = s; if (aba === 'coach') render(); }
 const NOME_REF = Object.fromEntries(REFEICOES);
 const refPorHora = () => { const h = new Date().getHours(); return h < 10 ? 'cafe' : h < 15 ? 'almoco' : h < 18 ? 'lanche' : h < 22 ? 'jantar' : 'ceia'; };
 const msgsCoach = () => (db.coach ??= []);
@@ -37,10 +38,15 @@ function montarItem(x) {
 }
 
 // ---------- contexto enviado para a IA ----------
-let listaAlimCache = null;
-function listaAlimentos() {
-  return (listaAlimCache ??= Object.values(ALIM).map(a => a.nome).join('\n'))
-    + ((db.alimCustom || []).length ? '\n' + db.alimCustom.map(a => a.nome).join('\n') : '');
+// Manda só uma parte da tabela: os ~95 alimentos comuns do app + os itens da TACO que
+// combinam com as palavras da mensagem. Antes ia a TACO inteira (600 nomes) em toda
+// mensagem: pedido enorme, resposta lenta e mais chance de "sobrecarregado".
+function listaAlimentos(texto = '') {
+  const base = ALIM_BASE.map(a => a[0]);
+  const palavras = semAcento([texto, ...msgsCoach().filter(m => m.papel === 'eu').slice(-2).map(m => m.txt || '')].join(' '))
+    .split(/[^a-z]+/).filter(w => w.length >= 4).map(w => w.replace(/(oes|aes|s)$/, ''));
+  const extra = palavras.length ? Object.values(ALIM).filter(a => a.taco && palavras.some(w => semAcento(a.nome).includes(w))).slice(0, 160).map(a => a.nome) : [];
+  return [...new Set([...base, ...extra, ...(db.alimCustom || []).map(a => a.nome)])].join('\n');
 }
 
 const INSTRUCOES = `Você é o Coach do app Evolui: assistente de alimentação e treino. Fale em português do Brasil, de forma direta e acolhedora, com respostas curtas (até 6 frases) e práticas. Use os dados do usuário abaixo para personalizar.
@@ -86,6 +92,9 @@ function contextoUsuario() {
   if (u) L.push(`MOUNJARO: última aplicação ${fmtData(u.data)} (${fmtDose(u).replace(/<[^>]+>/g, '')}); próxima ${prox.faltam > 0 ? `em ${prox.faltam} dia(s)` : prox.faltam === 0 ? 'hoje' : `atrasada ${-prox.faltam} dia(s)`}.`);
   const s = db.dias[hoje()]?.sint || {}, sint = SINTOMAS.filter(([k]) => s[k] > 0).map(([k, n]) => `${n} ${s[k]}/5`);
   if (sint.length) L.push(`SINTOMAS HOJE: ${sint.join(', ')}.`);
+  if (typeof saudeParaCoach === 'function') { const s2 = saudeParaCoach(); if (s2) L.push(s2); }
+  if (typeof jejumAgora === 'function') { const j = jejumAgora(); if (j) L.push(`SEM COMER HÁ: ${num(j.horas, 1)} h (última refeição ${j.desde === 'ontem' ? 'ontem' : 'hoje'} às ${j.hora}).`); }
+  if (typeof cardapioParaCoach === 'function') { try { L.push(cardapioParaCoach()); } catch (e) { /* sem cardápio */ } }
   return L.join('\n');
 }
 
@@ -109,32 +118,73 @@ const ESQUEMA = {
   required: ['resposta', 'refeicao', 'itens'],
 };
 
-class ErroCoach extends Error {}
+class ErroCoach extends Error { constructor(msg, tipo = 'outro') { super(msg); this.tipo = tipo; } }
 
 async function chamarGemini(url, opcoes) {
   let r;
-  try { r = await fetch(url, opcoes); } catch (e) { throw new ErroCoach('📶 Sem conexão com a internet. O Coach precisa de internet para responder.'); }
+  try { r = await fetch(url, opcoes); } catch (e) { throw new ErroCoach('📶 Sem conexão com a internet. O Coach precisa de internet para responder.', 'rede'); }
   if (r.ok) return r.json();
   let msg = ''; try { msg = (await r.json()).error?.message || ''; } catch (e) { /* sem corpo */ }
-  if (r.status === 400 && /api key/i.test(msg)) throw new ErroCoach('🔑 A chave do Gemini não é válida. Confira em ⚙️ Configurações do Coach, lá embaixo.');
-  if (r.status === 401 || r.status === 403) throw new ErroCoach('🔑 A chave do Gemini foi recusada. Gere uma nova em aistudio.google.com/apikey e troque nas configurações.');
-  if (r.status === 404) { const e = new ErroCoach('modelo'); e.modelo = true; throw e; }
-  if (r.status === 429) throw new ErroCoach('⏳ Limite grátis atingido por agora. Espere um minuto e tente de novo (o limite diário volta no dia seguinte).');
-  if (r.status >= 500) throw new ErroCoach('😵 O Gemini está sobrecarregado. Tente de novo em instantes.');
+  if (r.status === 400 && /api key/i.test(msg)) throw new ErroCoach('🔑 A chave do Gemini não é válida. Confira em ⚙️ Configurações do Coach, lá embaixo.', 'chave');
+  if (r.status === 401 || r.status === 403) throw new ErroCoach('🔑 A chave do Gemini foi recusada. Gere uma nova em aistudio.google.com/apikey e troque nas configurações.', 'chave');
+  if (r.status === 404) throw new ErroCoach('modelo', 'modelo');
+  if (r.status === 429) throw new ErroCoach('⏳ Limite grátis atingido por agora.', 'limite');
+  if (r.status >= 500) throw new ErroCoach('😵 O Gemini está sobrecarregado.', 'sobrecarga');
+  if (r.status === 400 && /thinking/i.test(msg)) throw new ErroCoach('thinking', 'thinking');
   throw new ErroCoach(`Erro do Gemini (${r.status}). ${msg.slice(0, 160)}`);
 }
 
-// escolhe o melhor modelo "flash" disponível para a chave (os nomes mudam com o tempo)
+// modelos em ordem de preferência. O plano grátis tem limite e fila separados por modelo:
+// quando um está lotado (erro 503) ou no limite (429), outro costuma responder.
+const MODELOS_LS = 'evolui:geminiModelos';
+const MODELOS_PADRAO = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+function listaModelos() {
+  let l = []; try { l = JSON.parse(lerLS(MODELOS_LS) || '[]'); } catch (e) { /* lista velha */ }
+  return [...new Set([lerLS(MODELO_LS), ...l, ...MODELOS_PADRAO].filter(Boolean))].slice(0, 5);
+}
+
+// escolhe os melhores modelos "flash" disponíveis para a chave (os nomes mudam com o tempo)
 async function descobrirModelo(chave) {
   const d = await chamarGemini(`${GEMINI}/models?pageSize=200`, { headers: { 'x-goog-api-key': chave } });
   const nomes = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
   const versao = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  const estaveis = nomes.filter(n => /^gemini-[\d.]+-flash$/.test(n)).sort((a, b) => versao(b) - versao(a));
-  const escolha = nomes.includes('gemini-flash-latest') ? 'gemini-flash-latest'
-    : estaveis[0] || nomes.filter(n => /flash/.test(n) && !/image|tts|live|audio|thinking|embed/.test(n)).sort((a, b) => versao(b) - versao(a))[0];
-  if (!escolha) throw new ErroCoach('Não achei um modelo Gemini disponível para esta chave.');
-  gravarLS(MODELO_LS, escolha);
-  return escolha;
+  const ord = re => nomes.filter(n => re.test(n)).sort((a, b) => versao(b) - versao(a));
+  const estaveis = ord(/^gemini-[\d.]+-flash$/), lites = ord(/^gemini-[\d.]+-flash-lite$/);
+  const alias = ['gemini-flash-latest', 'gemini-flash-lite-latest'].filter(n => nomes.includes(n));
+  let lista = [...estaveis.slice(0, 2), ...alias.slice(0, 1), ...lites.slice(0, 1), ...alias.slice(1)];
+  if (!lista.length) lista = ord(/flash/).filter(n => !/image|tts|live|audio|thinking|embed/.test(n)).slice(0, 4);
+  if (!lista.length) throw new ErroCoach('Não achei um modelo Gemini disponível para esta chave.');
+  gravarLS(MODELO_LS, lista[0]); gravarLS(MODELOS_LS, JSON.stringify([...new Set(lista)]));
+  return lista[0];
+}
+
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+// envia para o Gemini com nova tentativa e troca de modelo quando está lotado
+async function gemini(corpo, aoStatus = () => {}) {
+  const chave = lerLS(CHAVE_LS);
+  if (!lerLS(MODELOS_LS)) { try { await descobrirModelo(chave); } catch (e) { if (e.tipo === 'chave') throw e; } }
+  const modelos = listaModelos();
+  let ultimo = null;
+  for (let i = 0; i < modelos.length; i++) {
+    const mod = modelos[i];
+    let semThinking = /2\.5-flash/.test(mod); // respostas mais rápidas (menos fila)
+    for (let t = 0; t < 2; t++) {
+      const c = semThinking ? { ...corpo, generationConfig: { ...corpo.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : corpo;
+      try {
+        return await chamarGemini(`${GEMINI}/models/${mod}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(c),
+        });
+      } catch (e) {
+        ultimo = e;
+        if (e.tipo === 'thinking' && semThinking) { semThinking = false; t--; continue; }
+        if (e.tipo === 'sobrecarga' && t === 0) { aoStatus('O Gemini está ocupado, tentando de novo…'); await espera(2500); continue; }
+        if (['sobrecarga', 'limite', 'modelo', 'thinking'].includes(e.tipo)) { if (modelos[i + 1]) aoStatus('Tentando outro modelo do Gemini…'); break; }
+        throw e;
+      }
+    }
+  }
+  if (ultimo?.tipo === 'limite') throw new ErroCoach('⏳ O limite grátis de todos os modelos acabou por agora. Espere alguns minutos (o limite diário volta no dia seguinte).', 'limite');
+  throw new ErroCoach(`😵 Os servidores grátis do Gemini estão lotados agora. Isso é do Google, não do app: tentei ${modelos.length} modelos. Tente de novo em 1 ou 2 minutos.`, 'sobrecarga');
 }
 
 function historico() {
@@ -152,18 +202,11 @@ async function perguntarCoach(texto, foto) {
   if (foto) partes.push({ inline_data: { mime_type: 'image/jpeg', data: foto.b64 } });
   partes.push({ text: texto || 'O que tem neste prato? Registre a refeição.' });
   const corpo = {
-    systemInstruction: { parts: [{ text: INSTRUCOES + listaAlimentos() }, { text: '\nDADOS DO USUÁRIO\n' + contextoUsuario() }] },
+    systemInstruction: { parts: [{ text: INSTRUCOES + listaAlimentos(texto) }, { text: '\nDADOS DO USUÁRIO\n' + contextoUsuario() }] },
     contents: [...historico().slice(0, -1), { role: 'user', parts: partes }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: ESQUEMA, maxOutputTokens: 4096 },
   };
-  const enviar = modelo => chamarGemini(`${GEMINI}/models/${modelo}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave }, body: JSON.stringify(corpo),
-  });
-  let d;
-  try { d = await enviar(lerLS(MODELO_LS) || 'gemini-flash-latest'); } catch (e) {
-    if (!e.modelo) throw e;
-    d = await enviar(await descobrirModelo(chave)); // modelo saiu do ar: escolhe outro e tenta de novo
-  }
+  const d = await gemini(corpo, statusCoach);
   if (d.promptFeedback?.blockReason) throw new ErroCoach('O Gemini recusou essa mensagem. Tente escrever de outro jeito.');
   const cand = d.candidates?.[0], txt = (cand?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
   let r; try { r = JSON.parse(txt); } catch (e) { throw new ErroCoach(cand?.finishReason === 'MAX_TOKENS' ? 'A resposta ficou longa demais. Tente mandar menos alimentos por vez.' : 'Não entendi a resposta do Gemini. Tente de novo.'); }
@@ -212,7 +255,8 @@ function cartaoItens(m, i) {
 
 function bolha(m, i) {
   if (m.papel === 'eu') return `<div class="bolha eu">${m.foto ? '<span class="suave">📷 foto</span><br>' : ''}${fmtTexto(m.txt || '')}</div>`;
-  return `<div class="bolha ia ${m.erro ? 'erro' : ''}">${fmtTexto(m.txt)}${m.itens?.length ? cartaoItens(m, i) : ''}</div>`;
+  return `<div class="bolha ia ${m.erro ? 'erro' : ''}">${fmtTexto(m.txt)}${m.itens?.length ? cartaoItens(m, i) : ''}
+    ${m.repetir && i === msgsCoach().length - 1 && !coachEsperando ? `<br><button class="btn fantasma" style="margin-top:8px" data-acao="coachRepetir">🔁 Tentar de novo</button>` : ''}</div>`;
 }
 
 const SUGESTOES = ['Almocei 2 colheres de servir de arroz, 1 concha de feijão e um bife médio', 'Quanto de proteína ainda falta hoje?', 'O que posso jantar com umas 600 kcal?', 'Estou enjoado hoje, o que comer?'];
@@ -239,7 +283,7 @@ function telaCoach() {
   <section class="chat">
     ${msgs.length ? msgs.map(bolha).join('') : `<div class="bolha ia">Oi${db.perfil.nome ? `, ${esc(db.perfil.nome.split(' ')[0])}` : ''}! 👋 Me conte o que você comeu (ou mande foto do prato) que eu calculo e você confirma. Também posso tirar dúvidas de dieta e treino.</div>
       <div class="chips">${SUGESTOES.map(s => `<button class="chip" data-acao="coachSug" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
-    ${coachEsperando ? '<div class="bolha ia digitando" aria-label="Coach digitando"><i></i><i></i><i></i></div>' : ''}
+    ${coachEsperando ? `<div class="bolha ia digitando" aria-label="Coach digitando"><i></i><i></i><i></i>${coachStatus ? `<span class="suave" style="margin-left:8px">${esc(coachStatus)}</span>` : ''}</div>` : ''}
   </section>
 
   <div class="coachbarra">
@@ -269,15 +313,20 @@ async function enviarCoach(texto) {
   if (coachEsperando || (!texto && !coachFoto)) return;
   const foto = coachFoto;
   msgsCoach().push({ papel: 'eu', txt: texto, foto: !!foto, ts: Date.now() });
-  coachTxt = ''; coachFoto = null; coachEsperando = true;
+  coachTxt = ''; coachFoto = null; coachUltFoto = foto;
+  await responderCoach(texto, foto);
+}
+async function responderCoach(texto, foto) {
+  coachEsperando = true; coachStatus = '';
   salvar(); render();
   try {
     msgsCoach().push(await perguntarCoach(texto, foto));
   } catch (e) {
-    msgsCoach().push({ papel: 'ia', erro: true, txt: e instanceof ErroCoach ? e.message : 'Algo deu errado. Tente de novo.', ts: Date.now() });
-    if (!(e instanceof ErroCoach)) console.error(e);
+    const ok = e instanceof ErroCoach;
+    msgsCoach().push({ papel: 'ia', erro: true, repetir: !ok || ['sobrecarga', 'limite', 'rede', 'outro'].includes(e.tipo), txt: ok ? e.message : 'Algo deu errado. Tente de novo.', ts: Date.now() });
+    if (!ok) console.error(e);
   }
-  coachEsperando = false;
+  coachEsperando = false; coachStatus = '';
   if (msgsCoach().length > 80) db.coach = msgsCoach().slice(-80);
   salvar();
   if (aba === 'coach') render();
@@ -295,6 +344,13 @@ Object.assign(ACOES, {
   coachTrocarChave: () => { if (confirm('Remover a chave do Gemini deste aparelho?')) { gravarLS(CHAVE_LS, ''); gravarLS(MODELO_LS, ''); render(); } },
   coachLimpar: () => { if (confirm('Apagar toda a conversa com o Coach? A comida já adicionada continua no diário.')) { db.coach = []; salvar(); render(); } },
   coachEnviar: () => enviarCoach(coachTxt),
+  coachRepetir: () => {
+    const ms = msgsCoach();
+    if (coachEsperando || !ms.at(-1)?.erro) return;
+    ms.pop(); // tira a mensagem de erro e pergunta de novo
+    const eu = [...ms].reverse().find(m => m.papel === 'eu'); if (!eu) return;
+    responderCoach(eu.txt, eu.foto ? coachUltFoto : null);
+  },
   coachSug: el => enviarCoach(el.dataset.t),
   coachFotoBtn: () => $('#coachArq').click(),
   coachSemFoto: () => { coachFoto = null; render(); },
@@ -308,7 +364,7 @@ Object.assign(ACOES, {
     let kc = 0, pr = 0;
     for (const it of m.itens) {
       const t = totalItem(it); kc += t.kcal; pr += t.p;
-      (d.ref[m.ref] ??= []).push({ id: it.id || `ia:${it.nome}`, nome: it.nome, desc: `${it.porcao ? it.porcao + ' · ' : ''}${it.gr} g`, ...t, tags: it.tags || [] });
+      (d.ref[m.ref] ??= []).push({ id: it.id || `ia:${it.nome}`, nome: it.nome, desc: `${it.porcao ? it.porcao + ' · ' : ''}${it.gr} g`, ...t, tags: it.tags || [], ...(ehHoje() ? { ts: Date.now() } : {}) });
     }
     m.salvo = true; m.salvoEm = dSel();
     salvar(); render(); toast(`+${Math.round(kc)} kcal · ${num(pr)} g prot em ${NOME_REF[m.ref].replace(/^\S+\s/, '')}`);

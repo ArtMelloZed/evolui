@@ -247,6 +247,7 @@ function telaComida() {
     const aberta = refAberta === k;
     return `<section class="card"><h2>${nome} <small>${itens.length ? `${Math.round(kc)} kcal · ${num(pr, 0)} g prot` : ''}</small></h2>
       ${itens.length ? `<ul class="lista">${itens.map((i, n) => `<li><span>${esc(i.nome)} <span class="suave">${esc(i.desc)}</span></span><span>${Math.round(i.kcal)} kcal <button data-acao="alDel" data-r="${k}" data-i="${n}" aria-label="remover">✕</button></span></li>`).join('')}</ul>` : ''}
+      ${itens.length && typeof linhaHora === 'function' ? linhaHora(k, ds) : ''}
       ${aberta ? `<div class="busca">
           ${alimSel ? painelPorcao() : `<input id="buscaAlim" placeholder="🔎 Buscar alimento (ex.: frango, arroz)" value="${esc(buscaTxt)}" autocomplete="off">
           <div id="resBusca">${listaBusca(buscaTxt)}</div>
@@ -308,7 +309,7 @@ Object.assign(ACOES, {
     const d = dia(dSel()); d.ref ??= {};
     (d.ref[refAberta] ??= []).push({
       id: a.id, nome: a.nome, g, desc: pg === 1 ? `${num(g, 0)} g` : qtd === 1 ? `1 ${pn}` : `${num(qtd)}× ${pn}`,
-      kcal: a.kcal * f, p: a.p * f, c: a.c * f, g: a.g * f, fi: a.fi * f, tags: a.tags,
+      kcal: a.kcal * f, p: a.p * f, c: a.c * f, g: a.g * f, fi: a.fi * f, tags: a.tags, ...(ehHoje() ? { ts: Date.now() } : {}),
     });
     alimSel = null; buscaTxt = ''; salvar(); render(); toast(`+${Math.round(a.kcal * f)} kcal · ${num(a.p * f)} g prot`);
   },
